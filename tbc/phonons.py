@@ -42,8 +42,8 @@ _calc = None
 def calculator():
     global _calc
     if _calc is None:
-        from mace.calculators import mace_mp
-        _calc = mace_mp(model=MODEL, default_dtype="float64", device="cpu")
+        from mace_model import calculator as _mace
+        _calc = _mace("float64")
     return _calc
 
 

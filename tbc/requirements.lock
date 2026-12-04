@@ -1,0 +1,14 @@
+# Exact versions the published results were produced and verified with (Python 3.13, CPU).
+# Install with: pip install -r requirements.lock  (CPU torch: add --extra-index-url https://download.pytorch.org/whl/cpu)
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+ase==3.29.0
+phonopy==4.10.0
+spglib==2.8.0
+torch==2.15.0
+mace-torch==0.3.17
+e3nn==0.4.4
+torch-dftd==0.5.3
+rdkit==2026.9.2
+pymupdf==2.1

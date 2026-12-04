@@ -55,9 +55,8 @@ def build(name, glass, n_cryst=4, n_glass=3, gap=2.0):
 def _calcs():
     """MACE-OMAT-0 without D3 (covalent oxide/semiconductor/metal bonding;
     D3 makes MD/FC ~3x slower for no meaningful change here)."""
-    from mace.calculators import mace_mp
-    return (lambda: mace_mp(model="medium-omat-0", default_dtype="float32", device="cpu"),
-            lambda: mace_mp(model="medium-omat-0", default_dtype="float64", device="cpu"))
+    from mace_model import calculator as _mace
+    return (lambda: _mace("float32"), lambda: _mace("float64"))
 
 
 def relax(sl):

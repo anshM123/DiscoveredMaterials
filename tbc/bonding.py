@@ -34,8 +34,8 @@ _calc32 = None
 def calc():
     global _calc
     if _calc is None:
-        from mace.calculators import mace_mp
-        _calc = mace_mp(model="medium-omat-0", dispersion=True, default_dtype="float64", device="cpu")
+        from mace_model import calculator as _mace
+        _calc = _mace("float64", dispersion=True)
     return _calc
 
 
@@ -44,8 +44,8 @@ def calc32():
     energies for stiffness scans always use float64 (calc())."""
     global _calc32
     if _calc32 is None:
-        from mace.calculators import mace_mp
-        _calc32 = mace_mp(model="medium-omat-0", dispersion=True, default_dtype="float32", device="cpu")
+        from mace_model import calculator as _mace
+        _calc32 = _mace("float32", dispersion=True)
     return _calc32
 
 

@@ -44,9 +44,8 @@ GLASSES = {
 
 
 def _calcs():
-    from mace.calculators import mace_mp
-    return (lambda: mace_mp(model="medium-omat-0", default_dtype="float32", device="cpu"),
-            lambda: mace_mp(model="medium-omat-0", default_dtype="float64", device="cpu"))
+    from mace_model import calculator as _mace
+    return (lambda: _mace("float32"), lambda: _mace("float64"))
 
 
 def make_glass(name="SiO2", n_units=None, seed=0, T_melt=4000.0, t_melt=2.0, t_quench=4.0, t_anneal=0.5, dt=1.0):
