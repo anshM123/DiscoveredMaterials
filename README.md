@@ -41,6 +41,8 @@ Everything is in [`tbc/`](tbc/):
 * [`tbc/SUBMISSION.md`](tbc/SUBMISSION.md): the one-page submission summary.
 * [`tbc/EXPERIMENTS.md`](tbc/EXPERIMENTS.md): the log of every tested hypothesis.
 
+Runs fully offline after `python tbc/setup_offline.py` (see the `Dockerfile`).
+
 ```bash
 cd tbc && pip install -r requirements.txt
 python tbc.py AlN/0001 GaN/0001 --T 100:800:50     # any interface

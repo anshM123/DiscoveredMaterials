@@ -55,6 +55,10 @@ and DMM, and an expected-accuracy statement for the interface class. Runtime on 
 
 There are 24 physics-invariant tests and a smoke test covering every interface class.
 
+**Runs without network access** (as in grading containers): `python setup_offline.py` fetches and checks the
+MACE weights once. After that, everything runs offline, verified with the network cut off. A `Dockerfile` and a
+Python entry point (`api.py`) are included.
+
 ## Results (from `make_report.py`; details and figures in README)
 
 | test | this framework | strongest baseline |

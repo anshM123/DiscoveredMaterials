@@ -550,6 +550,40 @@ AGF value. `--json` gives machine-readable output.
 | `tbc.py` | command-line predictor |
 | `data/reference/` | experimental and literature data with provenance |
 
+### Offline use and Docker (as in the challenge's grading containers)
+
+Grading containers have no network access. After one setup step, everything
+here runs offline: predictions, new crystals from structure files, the AGF
+tier, the tests and `make_report.py`.
+
+```bash
+python setup_offline.py      # once, with network: MACE-OMAT-0 weights -> tbc/models/ (SHA-256 checked) + self-check
+```
+
+* All MACE use goes through `mace_model.py`, which loads the local weights and
+  never downloads at run time. It looks for `$TBC_MACE_MODEL`, then
+  `tbc/models/`, then MACE's own cache.
+* Every library crystal and orientation has its phonon and channel caches in
+  git.
+* `requirements.lock` pins the exact package versions.
+* `api.py` gives a Python entry point for harnesses:
+  `predict("AlN/0001", "GaN/0001", T=[300, 500])` returns the same numbers as
+  `tbc.py --json`.
+
+The repository's `Dockerfile` builds an image that does all of this at build
+time:
+
+```bash
+docker build -t tbc-gc05 .
+docker run --rm --network none tbc-gc05 python tbc.py AlN/0001 GaN/0001 --T 100:800:100
+docker run --rm --network none tbc-gc05 bash -c "python -m pytest -q tests/ && python make_report.py"
+```
+
+Verified here with the network cut off and an empty home directory. All
+tests pass, every interface class runs, a new crystal from a CIF file is
+computed from scratch, and `make_report.py` reproduces every committed
+number exactly.
+
 ## 6. Data provenance
 
 * **Li et al., Nat. Commun. 13, 4901 (2022).** G(T) of Al/Si and Al/GaN, read

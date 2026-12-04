@@ -1,0 +1,6 @@
+.git
+**/__pycache__
+tbc/models/*.model
+tbc/models/*.part
+tbc/data/phonons/*_phonopy.yaml
+tbc/data/agf/*_ph.yaml
