@@ -579,10 +579,11 @@ docker run --rm --network none tbc-gc05 python tbc.py AlN/0001 GaN/0001 --T 100:
 docker run --rm --network none tbc-gc05 bash -c "python -m pytest -q tests/ && python make_report.py"
 ```
 
-Verified here with the network cut off and an empty home directory. All
-tests pass, every interface class runs, a new crystal from a CIF file is
-computed from scratch, and `make_report.py` reproduces every committed
-number exactly.
+Verified two ways: here with the network cut off and an empty home
+directory, and by building this image (Python 3.12) and running it with
+`--network none`. In both, all tests pass, every interface class runs, a new
+crystal from a CIF file is computed from scratch, and `make_report.py`
+regenerates the committed result files byte for byte.
 
 ## 6. Data provenance
 
