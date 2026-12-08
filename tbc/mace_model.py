@@ -28,7 +28,19 @@ def model_path():
         "file downloaded from %s" % (MODEL_FILE, MODEL_URL))
 
 
+def device():
+    """$TBC_DEVICE if set, else CUDA when a GPU is visible (grading A100), else CPU."""
+    d = os.environ.get("TBC_DEVICE")
+    if d:
+        return d
+    try:
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
 def calculator(dtype="float64", dispersion=False):
-    """ASE calculator: MACE-OMAT-0 (medium) on CPU, optionally with D3(BJ) dispersion."""
+    """ASE calculator: MACE-OMAT-0 (medium), optionally with D3(BJ) dispersion."""
     from mace.calculators import mace_mp
-    return mace_mp(model=model_path(), default_dtype=dtype, device="cpu", dispersion=dispersion)
+    return mace_mp(model=model_path(), default_dtype=dtype, device=device(), dispersion=dispersion)

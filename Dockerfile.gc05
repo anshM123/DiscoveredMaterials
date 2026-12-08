@@ -1,0 +1,42 @@
+# Grand Challenge 05 submission image: the official challenge image plus this
+# framework, ready to run offline in /workspace.
+#
+#   docker build -f Dockerfile.gc05 -t gc05-submission .
+#   docker run -it --gpus all --name my-attempt gc05-submission      # (--gpus optional)
+#
+# The image keeps the challenge's PyTorch (CUDA 12.4) and adds the pinned
+# scientific stack, the MACE-OMAT-0 weights (downloaded and SHA-256 checked at
+# build time), /workspace/predict.py, /workspace/METHOD.md and the harness
+# results on the public set. Nothing is downloaded at run time.
+ARG BASE=discoveredmaterials/grandchallenge-05:0.1
+FROM ${BASE}
+ENV PYTHONUNBUFFERED=1 MPLBACKEND=Agg
+
+# pinned stack without torch: the image's torch is kept (constraint file)
+COPY tbc/requirements.lock /tmp/requirements.lock
+RUN --mount=type=secret,id=ca_bundle,required=false \
+    if [ -f /run/secrets/ca_bundle ]; then export PIP_CERT=/run/secrets/ca_bundle; fi; \
+    grep -v -E "^torch==" /tmp/requirements.lock > /tmp/req.txt \
+    && python -c "import torch; print('torch==' + torch.__version__)" > /tmp/constraints.txt \
+    && pip install --no-cache-dir -c /tmp/constraints.txt -r /tmp/req.txt pytest \
+    && python -c "import torch, mace, phonopy; print('torch', torch.__version__)"
+
+COPY . /workspace/DiscoveredMaterials
+
+# MACE weights (SHA-256 checked), dependency and cache checks, one prediction
+WORKDIR /workspace/DiscoveredMaterials/tbc
+RUN --mount=type=secret,id=ca_bundle,required=false \
+    if [ -f /run/secrets/ca_bundle ]; then export SSL_CERT_FILE=/run/secrets/ca_bundle; fi; \
+    python setup_offline.py
+
+# deliverables and harness results (setup check, public set, public score)
+WORKDIR /workspace
+RUN cp DiscoveredMaterials/gc05/predict.py /workspace/predict.py \
+    && cp DiscoveredMaterials/gc05/METHOD.md /workspace/METHOD.md \
+    && python /challenge/harness/run.py --set example --predict /challenge/examples/mass_mismatch/predict.py \
+         --out /workspace/results/example_check.json \
+    && python /challenge/score.py --set example --results /workspace/results/example_check.json --check-against mass_mismatch \
+    && python /challenge/harness/run.py --set public \
+    && python /challenge/score.py --set public --json /workspace/results/public_score.json
+
+CMD ["bash"]

@@ -4,3 +4,7 @@ tbc/models/*.model
 tbc/models/*.part
 tbc/data/phonons/*_phonopy.yaml
 tbc/data/agf/*_ph.yaml
+tbc/data/phonons/left_*
+tbc/data/phonons/right_*
+tbc/data/phonons/channels/left_*
+tbc/data/phonons/channels/right_*

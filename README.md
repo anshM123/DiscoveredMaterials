@@ -43,6 +43,13 @@ Everything is in [`tbc/`](tbc/):
 
 Runs fully offline after `python tbc/setup_offline.py` (see the `Dockerfile`).
 
+**Official evaluation harness:** `Dockerfile.gc05` builds the submission image on
+`discoveredmaterials/grandchallenge-05:0.1`, with `/workspace/predict.py` and
+[`METHOD.md`](gc05/METHOD.md). The adapter is `tbc/gc05.py`. On the public tests it
+passes **4 of 4** (eligible): Al/Si and Al/GaN within 15% at every temperature
+from 100 to 700 K, TiC ratio 1.42, and Ti/Ni layers ×1.70/×1.62. The official
+baselines pass at most 2 of 4.
+
 ```bash
 cd tbc && pip install -r requirements.txt
 python tbc.py AlN/0001 GaN/0001 --T 100:800:50     # any interface

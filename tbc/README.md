@@ -585,6 +585,36 @@ directory, and by building this image (Python 3.12) and running it with
 crystal from a CIF file is computed from scratch, and `make_report.py`
 regenerates the committed result files byte for byte.
 
+### The challenge's evaluation harness (`discoveredmaterials/grandchallenge-05`)
+
+The official image grades a predictor `predict(cif_path, temperatures, context)` on structure files: the
+interface (P1, orthogonal, heat flow along c) and one period of each crystal. `gc05.py` maps those files onto this
+model, using only the atoms in them:
+
+* crystals are identified by composition, density and stacking period along c, and use their cached MACE
+  phonons. Any other crystal gets MACE phonons computed from its file;
+* interlayers are atoms of elements belonging to neither crystal: a polymer layer, a metal film, an oxide film, or
+  H passivation of a crystal surface;
+* contact chemistry comes from the structure: covalent bonds between a molecular layer and a surface mean a
+  chemisorbed contact. Without them, noble metals and H-passivated surfaces bind by dispersion;
+* half a monolayer or more of interdiffusion makes the interface not atomically sharp, which closes the inelastic
+  channel;
+* metal/non-metal contacts are treated as diffuse; below 20 K, G is scaled with the Debye-model conductance.
+
+`Dockerfile.gc05` builds the submission image on top of the official one, keeping its PyTorch. It adds
+`/workspace/predict.py`, `/workspace/METHOD.md` (in `../gc05/`) and the harness results:
+
+```bash
+docker build -f Dockerfile.gc05 -t gc05-submission .      # from the repository root
+docker run -it --gpus all --name my-attempt gc05-submission
+python /challenge/harness/run.py --set public && python /challenge/score.py --set public
+```
+
+On the four public tests: Al/Si −0 to +9% and Al/GaN −1 to +15% at every temperature from 100 to 700 K (±20%
+allowed); TiC ratio 1.42 (measured 1.48; 1.04–1.92 allowed); Ti and Ni layers ×1.70 and ×1.62 (≥ ×1.50
+required). **Eligible: 4 of 4.** The official baselines score AMM 1, DMM 0, full-dispersion DMM 2 and PET-MAD AGF 0
+of 4. Verified in the built image with `--network none`, where the answers are identical to a local run.
+
 ## 6. Data provenance
 
 * **Li et al., Nat. Commun. 13, 4901 (2022).** G(T) of Al/Si and Al/GaN, read

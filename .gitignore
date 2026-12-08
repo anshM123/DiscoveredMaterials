@@ -8,3 +8,8 @@ tbc/data/agf/*_ph.yaml
 # MACE weights: fetched by tbc/setup_offline.py (Academic Software License; not redistributed here)
 tbc/models/*.model
 tbc/models/*.part
+# crystals computed from structure files at run time (gc05.py)
+tbc/data/phonons/left_*
+tbc/data/phonons/right_*
+tbc/data/phonons/channels/left_*
+tbc/data/phonons/channels/right_*
