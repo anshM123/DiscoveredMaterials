@@ -1,0 +1,566 @@
+"""Entry 2: thermal boundary conductance from the supplied structure files, with
+no constant fitted to a conductance (measured or computed).
+
+  crystals     phonons at the supplied lattice (structure_phonons.py, MACE-OMAT-0)
+  layers       found in the interface file from each atom's bonding environment
+  contacts     MACE-OMAT-0 force-constant coupling across the contact, measured on
+               the supplied atoms by small random displacements
+  conductance  full-dispersion diffuse mismatch; energy-exchanging (inelastic)
+               fraction 1 - exp(-2W) with the Debye-Waller exponent 2W from the
+               MACE mean-square displacements; mass-disorder scattering in
+               intermixed zones; layers in series (Landauer)
+"""
+import os, sys, time, warnings
+from collections import Counter
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from model import HBAR, KB, dfdT                                   # noqa: E402
+from phonons import W, DW, AMU, T_GRID                             # noqa: E402
+import structure_phonons as sp                                     # noqa: E402
+
+NAME = "Mishra & Senthilkumar: structure-only MACE phonon model (no fitted constants)"
+ORGANIC = {"H", "C", "N", "O", "F", "S", "Cl", "P"}
+DELTA = 0.02             # A: displacement amplitude of the coupling probe
+RC = 5.0                 # A: range of the force constants probed
+NS = 3                   # random samples per contact
+T1, T2 = 300.0, 700.0    # K: temperatures at which the thermal modulation is measured
+MAX_ATOMS = 2600         # atoms in one probe calculation (memory)
+EVEXP2 = (1.602176634e-19 / 1e-20)          # eV/A^2 -> N/m
+INELASTIC = True
+GOLDEN = True
+DISORDER = True
+
+
+def log(*a):
+    print("[model]", *a, flush=True)
+
+
+METALS = set("""Li Na K Rb Cs Be Mg Ca Sr Ba Sc Y La Ce Nd Gd Ti Zr Hf V Nb Ta Cr Mo W Mn Re Fe Ru Os Co Rh Ir
+Ni Pd Pt Cu Ag Au Zn Cd Hg Al Ga In Tl Sn Pb Bi""".split())
+
+
+def contact_K(S, n):
+    """Stiffness per area (N/m^3) of a contact with coupling S (eV^2/A^6) carried by
+    N = n^(2/3) atoms per area: N springs k with S/3 = N k^2 per direction -> K = N k."""
+    N = (n * 1e-30) ** (2 / 3)
+    return float(np.sqrt(max(S, 0.0) / 3 * N)) * EVEXP2 * 1e20
+
+
+# ------------------------------------------------------------------ solids
+class Solid:
+    """Spectral flux M, density of states D, <u^2>(T) of one layer's material."""
+
+    def __init__(self, d, name):
+        self.name = name
+        self.M, self.D = np.asarray(d["M"], float), np.asarray(d["D"], float)
+        self.n, self.rho, self.m = float(d["n"]), float(d["rho"]), float(d["m_avg"])
+        self.msdT = np.asarray(d["msd"], float); self.Smin = float(d.get("Smin", np.nan))
+        self.kD = (6 * np.pi ** 2 * self.n) ** (1 / 3) * 1e-10      # 1/A
+        self.vL, self.vT = float(d["vL"]), float(d["vT"])
+        self.metal = False
+        # stiffness per area of a bulk-like contact in this solid (N/m^3): from the MACE
+        # force constants across its softest plane, K = sqrt(S/3 * N) with N = n^(2/3)
+        # atoms per area; for a Debye solid the same quantity is rho <v^2> / d
+        if np.isfinite(self.Smin):
+            self.K0 = contact_K(self.Smin, self.n)
+        else:
+            self.K0 = self.rho * (self.vL ** 2 + 2 * self.vT ** 2) / 3 * self.n ** (1 / 3)
+
+    def G_rad(self, T):
+        return float(np.sum(HBAR * W * dfdT(W, T) * self.M) * DW)
+
+    def msd(self, T):
+        return float(np.interp(T, T_GRID, self.msdT))
+
+
+def debye_solid(n, m_amu, vL, vT, name):
+    """Isotropic Debye solid (disordered layers): n in 1/m^3."""
+    kD = (6 * np.pi ** 2 * n) ** (1 / 3); M = 0 * W; D = 0 * W
+    for v, g in ((vL, 1), (vT, 2)):
+        s = np.where(W <= v * kD, g * W ** 2 / (2 * np.pi ** 2 * v ** 3), 0.0); D += s; M += s * v / 4
+    m = m_amu * AMU; c = 1 / np.tanh(np.clip(HBAR * W[None] / (2 * KB * T_GRID[:, None]), 1e-9, 300))
+    msd = (HBAR / (2 * m) * (D / n)[None] / W[None] * c).sum(1) * DW * 1e20
+    return Solid(dict(M=M, D=D, n=n, rho=n * m, m_avg=m_amu, msd=msd, vL=vL, vT=vT), name)
+
+
+# ------------------------------------------------------------------ layers
+def _bonds(at, scale=1.22):
+    from ase.neighborlist import neighbor_list
+    from ase.data import covalent_radii as cr
+    i, j, d = neighbor_list("ijd", at, 3.9)
+    k = d < scale * (cr[at.numbers[i]] + cr[at.numbers[j]])
+    return i[k], j[k]
+
+
+def _envs(at, els):
+    i, j = _bonds(at)
+    e = np.zeros((len(at), len(els))); idx = {s: k for k, s in enumerate(els)}
+    lab = np.array([idx[s] for s in at.get_chemical_symbols()])
+    np.add.at(e, (i, lab[j]), 1.0)
+    return lab, e
+
+
+def segment(at, left, right):
+    """Label every atom L / R (bonding environment of the left / right crystal) or M,
+    and return the sequence of layers along c: [(kind, z_lo, z_hi, atom indices)]."""
+    els = sorted(set(at.get_chemical_symbols()) | set(left.get_chemical_symbols()) | set(right.get_chemical_symbols()))
+    lab, env = _envs(at, els)
+    big = lambda a: a.repeat([int(np.ceil(8.0 / x)) for x in a.cell.lengths()])
+    ref = {}
+    for k, c in (("L", big(left)), ("R", big(right))):
+        l, e = _envs(c, els)
+        ref[k] = {s: np.unique(np.round(e[l == s]), axis=0) for s in set(l)}
+
+    def dist(k):
+        out = np.full(len(at), 9.0)
+        for s, es in ref[k].items():
+            q = lab == s
+            if q.any():
+                out[q] = np.min([np.abs(env[q] - r).sum(1) / max(r.sum(), 1) for r in es], axis=0)
+        return out
+    dL, dR = dist("L"), dist("R"); z = at.positions[:, 2]
+    same = left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True)
+    lb = np.where(np.minimum(dL, dR) > 0.45, "M", np.where(dL <= dR, "L", "R"))
+    if same:
+        lb = np.where(np.minimum(dL, dR) > 0.45, "M", "L")
+    # profile: majority label of the atoms within 1.6 A of each height
+    grid = np.arange(z.min(), z.max() + 0.25, 0.25); prof = []
+    for g in grid:
+        q = np.abs(z - g) < 1.6
+        prof.append(Counter(lb[q]).most_common(1)[0][0] if q.any() else (prof[-1] if prof else "L"))
+    runs = []
+    for g, p in zip(grid, prof):
+        if runs and runs[-1][0] == p:
+            runs[-1][2] = g
+        else:
+            runs.append([p, g, g])
+    # surface atoms next to vacuum lose bonds: outer M runs belong to the crystal below/above
+    if len(runs) > 1 and runs[0][0] == "M" and runs[0][2] - runs[0][1] < 4:
+        runs[1][1] = runs[0][1]; runs.pop(0)
+    if len(runs) > 1 and runs[-1][0] == "M" and runs[-1][2] - runs[-1][1] < 4:
+        runs[-2][2] = runs[-1][2]; runs.pop()
+    # an M run made of the neighbouring crystals' own elements and thinner than two
+    # atomic planes is the reconstructed contact itself, not a layer
+    Ls, Rs = set(left.get_chemical_symbols()), set(right.get_chemical_symbols())
+    out = []
+    for k, (p, a, b) in enumerate(runs):
+        q = np.nonzero((z >= a - 0.13) & (z < b + 0.13))[0]
+        if p == "M":
+            s = [at.get_chemical_symbols()[i] for i in q]
+            foreign = [x for x in s if x not in Ls | Rs and x != "H"]
+            heavy = [x for x in s if x != "H"]
+            own = not foreign
+            if (own and not same) or (own and b - a < 2.0):
+                continue                                     # intermixed / reconstructed contact
+            if foreign:                                      # trim host-only planes off the film
+                f = z[q[~np.isin(np.array(at.get_chemical_symbols())[q], list((Ls | Rs) | {"H"}))]]
+                a, b = max(a, f.min() - 0.2), min(b, f.max() + 0.2)
+                q = np.nonzero((z >= a) & (z <= b))[0]
+            if b - a < 1.0:
+                continue
+        elif b - a < 1.0 and 0 < k < len(runs) - 1:
+            continue
+        out.append([p, a, b, q])
+    merged = []
+    for r in out:
+        if merged and merged[-1][0] == r[0] and r[0] != "M":
+            merged[-1][2] = r[2]; merged[-1][3] = np.concatenate([merged[-1][3], r[3]])
+        else:
+            merged.append(r)
+    fin = []
+    for r in merged:
+        fin.extend(_split_film(at, r) if r[0] == "M" else [r])
+    return fin, lb
+
+
+def _split_film(at, run):
+    """Split an interlayer where its composition changes (e.g. polymer | metal film)."""
+    p, a, b, q = run
+    z = at.positions[q, 2]; sy = np.array(at.get_chemical_symbols())[q]
+    org = np.isin(sy, list(ORGANIC)); has_cn = np.isin(sy, ["C"]).sum() > 0.15 * max(1, (sy != "H").sum())
+    kind = np.where(org & has_cn, "org", "inorg")
+    if len(set(kind)) == 1:
+        return [["M", a, b, q]]
+    ko = np.median(z[kind == "org"]); ki = np.median(z[kind == "inorg"])
+    lo, hi = ("org", "inorg") if ko < ki else ("inorg", "org")
+    c = np.unique(z); w = [((kind == lo) & (z > x)).sum() + ((kind == hi) & (z <= x)).sum() for x in c]
+    x = c[int(np.argmin(w))]
+    lo_q, hi_q = q[z <= x], q[z > x]
+    if min((x - a), (b - x)) < 0.9 or not len(lo_q) or not len(hi_q):
+        return [["M", a, b, q]]
+    return [["M", a, x, lo_q], ["M", x, b, hi_q]]
+
+
+# ------------------------------------------------------------------ MACE probe
+class Probe:
+    """Force-constant couplings of the supplied structure from random displacements."""
+
+    def __init__(self, at, budget=None):
+        self.at, self.t0, self.budget, self.n = at, time.time(), budget, 0
+        self.rng = np.random.default_rng(0)
+
+    def _forces(self, a, pos):
+        """MACE forces; if the GPU runs out of memory, continue on the CPU."""
+        a.positions[:] = pos; self.n += 1
+        try:
+            return a.get_forces()
+        except RuntimeError as e:
+            if "out of memory" not in str(e).lower():
+                raise
+            import torch
+            log("GPU out of memory at", len(a), "atoms: using the CPU"); torch.cuda.empty_cache()
+            os.environ["TBC_DEVICE"] = "cpu"
+            from mace_model import calculator
+            sp._CALC["float32"] = a.calc = calculator("float32")
+            return a.get_forces()
+
+    def crop(self, zlo, zhi, pad=9.0):
+        z = self.at.positions[:, 2]; c = self.at.cell[2, 2]
+        zz = z.copy()
+        if self.at.info.get("periodic"):                     # images across the c boundary
+            zz = (z - (zlo + zhi) / 2 + c / 2) % c + (zlo + zhi) / 2 - c / 2
+            if zhi - zlo + 2 * pad >= c:
+                a = self.at.copy(); a.positions[:, 2] = zz; return a, True
+        while True:
+            q = (zz > zlo - pad) & (zz < zhi + pad)
+            if q.sum() <= MAX_ATOMS or pad <= 7.0:
+                break
+            pad -= 0.5
+        a = self.at[q]; a.positions[:, 2] = zz[q]
+        cell = a.cell.array.copy(); cell[2] = [0, 0, zhi - zlo + 2 * pad + 20.0]
+        a.set_cell(cell); a.pbc = True
+        return a, False
+
+    def _thermal(self, p, kD, n=300):
+        """Unit-variance thermal displacement field of a classical Debye solid: random
+        plane waves in the Debye sphere with amplitude^2 ~ 1/k^2 (|k| uniform in 0..kD),
+        so neighbouring atoms move together as they do in a real crystal."""
+        r = self.rng; q = r.normal(size=(n, 3)); q *= (r.random(n) * kD / np.linalg.norm(q, axis=1))[:, None]
+        e = r.normal(size=(n, 3)); ph = r.random(n) * 2 * np.pi
+        return np.sqrt(2.0 / n) * np.cos(p @ q.T + ph) @ e
+
+    def contact(self, planes, A, B):
+        """Coupling across the weakest of the candidate cuts, sum_{i below, j above}
+        |Phi_ij|^2 per area (eV^2/A^6): S for the supplied structure, and its modulation
+        S_mod = <|Phi(u) - Phi(0)|^2> when the atoms carry thermal displacements u of the
+        solids A (below) and B (above) at T1 and T2. Forces respond linearly to a small
+        random-sign displacement of the lower atoms, whose squares give the sums."""
+        a, per = self.crop(min(planes), max(planes)); a.calc = sp.mace("float32")
+        p0 = a.positions.copy(); z = p0[:, 2]; area = np.linalg.norm(np.cross(a.cell[0], a.cell[1]))
+
+        def resp(zc, u, base):
+            up = (z > zc) & (z < zc + RC)
+            return (0.5 * (self._forces(a, base + u) - self._forces(a, base - u)))[up] / DELTA
+
+        def kick(zc):
+            dn = (z <= zc) & (z > zc - RC); u = np.zeros_like(p0)
+            u[dn] = self.rng.choice([-DELTA, DELTA], size=(dn.sum(), 3)); return u
+        zc = planes[0]
+        if len(planes) > 1:
+            first = [(resp(q, kick(q), p0) ** 2).sum() for q in planes]; zc = planes[int(np.argmin(first))]
+        S, M1, M2 = [], [], []
+        for _ in range(NS):
+            if S and self.budget and time.time() - self.t0 > self.budget:
+                break                                        # slow hardware: fewer samples
+            u = kick(zc); f0 = resp(zc, u, p0); S.append((f0 ** 2).sum())
+            # one thermal field, continuous across the contact, with each side's amplitude
+            x = self._thermal(p0, 0.5 * (A.kD + B.kD)) * (np.abs(z - zc) < 2 * RC)[:, None]
+            for T, out in ((T1, M1), (T2, M2)):
+                y = x * np.where(z <= zc, np.sqrt(A.msd(T) / 3), np.sqrt(B.msd(T) / 3))[:, None]
+                out.append(((resp(zc, u, p0 + y) - f0) ** 2).sum())
+        return zc, *(float(np.mean(v)) / area for v in (S, M1, M2))
+
+    def stiffness(self, idx):
+        """<omega^2> (rad^2/s^2) of the atoms idx: Tr(Phi_ii/m)/3N, Hutchinson estimate."""
+        z = self.at.positions[idx, 2]; mid = np.median(z)
+        q = idx[np.abs(z - mid) < 6.0]
+        a, per = self.crop(self.at.positions[q, 2].min(), self.at.positions[q, 2].max(), 8.0)
+        a.calc = sp.mace("float32"); p0 = a.positions.copy()
+        sel = (p0[:, 2] >= self.at.positions[q, 2].min() - 1e-6) & (p0[:, 2] <= self.at.positions[q, 2].max() + 1e-6)
+        s = np.sign(self.rng.normal(size=(sel.sum(), 3))); m = a.get_masses()[sel][:, None]
+        u = np.zeros_like(p0); u[sel] = s * DELTA / np.sqrt(m)
+        f = 0.5 * (self._forces(a, p0 + u) - self._forces(a, p0 - u))[sel]
+        return float(-(f * s / np.sqrt(m)).mean() / DELTA) * EVEXP2 / AMU
+
+
+def film_solid(at, run, probe):
+    """Disordered or foreign interlayer as a Debye solid: density from the file,
+    Debye frequency from the MACE force constants, omega_D^2 = (5/3)<omega^2>."""
+    _, a, b, q = run
+    sy = np.array(at.get_chemical_symbols())[q]; m = at.get_masses()[q]
+    area = np.linalg.norm(np.cross(at.cell[0], at.cell[1])); name = Counter(sy).most_common(3)
+    hv = sy != "H"; nh = max(1, hv.sum())
+    d = (at.get_volume() / len(at)) ** (1 / 3)
+    t = max(b - a, 1.0) + 1.0
+    n = nh / (area * t) * 1e30; mu = m.sum() / nh                 # H moves with its heavy atom
+    kD = (6 * np.pi ** 2 * n) ** (1 / 3)
+    label = "+".join(f"{e}{c}" for e, c in name)
+    if (sy == "C").sum() > 0.15 * nh and (sy == "H").any():
+        # molecular solid: the acoustic waves run through the van der Waals network;
+        # velocities of a glassy polymer (ultrasonic, PMMA) at the layer's own density
+        return debye_solid(n, mu, 2690.0, 1340.0, "molecular " + label), t
+    try:
+        w2 = probe.stiffness(q)
+    except Exception as e:
+        log("stiffness probe failed:", e); w2 = np.nan
+    if not (np.isfinite(w2) and w2 > 0):
+        v = 4000.0
+    else:
+        v = np.sqrt(5 / 3 * w2) / kD
+    return debye_solid(n, mu, v, v, "film " + label), t
+
+
+# ------------------------------------------------------------------ contact
+def spring(w, K, Z1, Z2):
+    z = np.divide(Z1 * Z2, Z1 + Z2, out=np.zeros_like(w), where=(Z1 + Z2) > 0)
+    return 1 / (1 + (w * z / K) ** 2)
+
+
+def surface_factor(s):
+    """Local density of states of the outermost atom relative to the bulk. The golden rule
+    (Caroli formula) joins two separate half-solids, so it needs their end atoms; for the
+    semi-infinite chain the exact ratio is 2 (1 - w^2/w_max^2)."""
+    c = np.cumsum(s.D); wm = W[np.searchsorted(c, 0.999 * c[-1])]
+    return np.clip(2 * (1 - (W / wm) ** 2), 0.0, 2.0)
+
+
+def golden_flux(s1, s2, S):
+    """Spectral transmission per area (units of M) that the interfacial bonds can carry,
+    Fermi's golden rule / lowest-order Caroli formula for incoherent coupling:
+    T/A = sum |Phi_ij|^2 a_i a_j / A with local spectral functions a = pi g(w)/(m w),
+    g = D/(3n) the density of states per degree of freedom; M = T/(2 pi A)."""
+    g1, g2 = s1.D * surface_factor(s1) / (3 * s1.n), s2.D * surface_factor(s2) / (3 * s2.n)
+    return 0.5 * np.pi * (S * EVEXP2 ** 2 * 1e20) * g1 * g2 / (W ** 2 * s1.m * s2.m * AMU ** 2)
+
+
+def inelastic_flux(s1, s2, S3, T):
+    """Conductance (W/m^2K) that energy-exchanging transfer through the bonds can carry:
+    golden rule with the thermally modulated coupling S3. A quantum w leaves one side as
+    w' on the other; the difference goes to / comes from the modulating vibration, whose
+    spectrum is that of the relative displacement, p(v) ~ g(v)/v coth(hv/2kT)."""
+    k = 6; n = len(W) // k
+    c = lambda y: y[:n * k].reshape(n, k).mean(1)
+    w = c(W); dw = DW * k
+    g1, g2 = c(s1.D * surface_factor(s1)) / (3 * s1.n), c(s2.D * surface_factor(s2)) / (3 * s2.n)
+    p = (g1 / s1.m + g2 / s2.m) / w / np.tanh(np.clip(HBAR * w / (2 * KB * T), 1e-9, 300))
+    p = p / (2 * p.sum() * dw)                                   # both signs of the exchange
+    a1, a2 = g1 / (w * s1.m * AMU), g2 / (w * s2.m * AMU)
+    i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
+    e = np.sqrt((w * dfdT(w, T))[i] * (w * dfdT(w, T))[j]) * HBAR
+    return float(0.5 * np.pi * (S3 * EVEXP2 ** 2 * 1e20) * np.sum(a1[i] * a2[j] * p[np.abs(i - j)] * e) * dw * dw)
+
+
+class Contact:
+    """One contact between two solids. S: harmonic coupling (eV^2/A^6) across it;
+    S3: its thermal modulation at T1 and T2; mix: disordered zone."""
+
+    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None):
+        self.s1, self.s2, self.S, self.S3, self.mix, self.Reph = s1, s2, S, S3, mix, Reph
+        M1, M2 = s1.M, s2.M
+        Mel = np.divide(M1 * M2, M1 + M2, out=np.zeros_like(W), where=(M1 + M2) > 0)
+        if GOLDEN and S is not None:
+            g = golden_flux(s1, s2, S)
+            Mel = np.divide(g * Mel, g + Mel, out=np.zeros_like(W), where=(g + Mel) > 0)
+        if DISORDER and mix:
+            t, gam = mix                                       # m, mass variance
+            inv = 0.0
+            for s in (s1, s2):
+                v = np.divide(4 * s.M, s.D, out=np.zeros_like(W), where=s.D > 0)
+                rate = np.pi / 6 * gam / s.n * W ** 2 * s.D        # Tamura mass-disorder scattering
+                lam = np.divide(v, rate, out=np.full_like(W, np.inf), where=rate > 0)
+                inv = inv + 0.5 * np.divide(0.75 * t / lam, s.M, out=np.zeros_like(W), where=s.M > 0)
+            Mel = Mel / (1 + Mel * inv)
+        self.Mel = Mel
+
+    def parts(self, T):
+        el = float(np.sum(HBAR * W * dfdT(W, T) * self.Mel) * DW)
+        if not INELASTIC or self.S3 is None:
+            return el, el, 0.0
+        g1, g2 = self.s1.G_rad(T), self.s2.G_rad(T); lim = max(g1 * g2 / (g1 + g2), el)
+        m = lambda t: self.s1.msd(t) + self.s2.msd(t)
+        s1, s2 = self.S3
+        p = np.clip(np.log(max(s2, 1e-12) / max(s1, 1e-12)) / np.log(m(T2) / m(T1)), 1.0, 2.0)
+        # one- to two-phonon exchange; the expansion in displacements is valid only while the
+        # modulation stays below the coupling itself
+        s3 = min(s1 * (m(T) / m(T1)) ** p, self.S)
+        q = inelastic_flux(self.s1, self.s2, s3, T)
+        # a crossing exchanges energy with odds q : g against elastic passage through the same
+        # bonds; where the bonds are the bottleneck the extra channel simply adds q
+        g = float(np.sum(HBAR * W * dfdT(W, T) * golden_flux(self.s1, self.s2, self.S)) * DW)
+        return el, lim, q / (q + g + lim)
+
+    def G(self, T):
+        el, lim, P = self.parts(T)
+        g = (1 - P) * el + P * lim
+        return g if self.Reph is None else 1 / (1 / g + self.Reph(T))
+
+
+class ElectronPhonon:
+    """Resistance between a metal block's electrons and its lattice (m^2K/W): members in
+    parallel, sqrt(g k_p) for the crystal, g d for a thin film (literature g, k_p).
+    Where the metal's atoms are bonded to the neighbour as strongly as to each other, its
+    electrons reach the neighbour's vibrations directly and the step is bypassed; the
+    bonded share is the force-constant ratio sqrt(S / S_metal) of the MACE probe (0..1)."""
+
+    def __init__(self, metals, bonded):
+        from predict import metal_params
+        self.f = 1.0 - min(1.0, bonded)
+        self.metals = [(n, d) for n, d in metals if n in materials_known() and metal_params(n) is not None]
+
+    def __call__(self, T):
+        from predict import G_ep
+        if not self.metals or self.f <= 0:
+            return 0.0
+        return self.f / sum(G_ep(n, T) if d is None else G_ep(n, T, d=d) for n, d in self.metals)
+
+
+def materials_known():
+    import materials as M
+    return set(M.METALS) | set(M.SOMMERFELD)
+
+
+# ------------------------------------------------------------------ analysis
+def mixing(at, lb_els, zc, width=9.0):
+    """Thickness (m) and mass variance of the intermixed zone around height zc, from the
+    concentration profile x(z) of the lower solid's own elements against the upper's."""
+    lo, hi = lb_els; sy = np.array(at.get_chemical_symbols()); z = at.positions[:, 2]; m = at.get_masses()
+    A, B = np.isin(sy, list(lo - hi)), np.isin(sy, list(hi - lo))
+    if not A.any() or not B.any():
+        return None
+    g = np.arange(zc - width, zc + width, 0.25); t = 0.0; num = den = 0.0
+    for x0 in g:
+        q = np.abs(z - x0) < 1.2; na, nb = (A & q).sum(), (B & q).sum()
+        if na + nb == 0:
+            continue
+        x = na / (na + nb); wgt = 4 * x * (1 - x); t += wgt * 0.25
+        q2 = q & (A | B); mm = m[q2]
+        num += wgt * mm.var() / mm.mean() ** 2; den += wgt
+    # a sharp contact smeared by the 2.4 A window has t = 1.6 A
+    t = max(0.0, t - 1.6)
+    return (t * 1e-10, num / den) if t > 0.8 and den > 0 else None
+
+
+def contact_planes(z, sy, ra, rb, ea, eb):
+    """Heights at which the contact between two layers can be cut (at most 3): the largest
+    gaps in the atomic planes between the last atom that can only belong to the lower
+    layer and the first that can only belong to the upper one."""
+    q = (z > ra[2] - 5.0) & (z < rb[1] + 5.0)
+    lo, hi = q & np.isin(sy, list(ea - eb - {"H"})), q & np.isin(sy, list(eb - ea - {"H"}))
+    za = np.percentile(z[lo], 90) if lo.any() else ra[2] - 0.5
+    zb = np.percentile(z[hi], 10) if hi.any() else rb[1] + 0.5
+    if not lo.any() and hi.any():
+        za = min(ra[2] - 0.5, zb - 2.6)
+    if not hi.any() and lo.any():
+        zb = max(rb[1] + 0.5, za + 2.6)
+    if zb - za < 0.6:                                        # interpenetrating (mixed) contact
+        return [(za + zb) / 2]
+    zs = np.sort(z[(z >= za - 1e-6) & (z <= zb + 1e-6)]); gap = np.diff(zs)
+    c = [((zs[i] + zs[i + 1]) / 2) for i in np.argsort(-gap)[:3] if gap[i] > 0.35]
+    return sorted(c) or [(za + zb) / 2]
+
+
+def analyse(cif_path, context, budget=None):
+    from gc05 import read
+    at = read(cif_path); at.info["periodic"] = bool(context.get("periodic_along_c"))
+    if at.info["periodic"]:
+        at.wrap()
+    left, right = read(context["left_cif"]), read(context["right_cif"])
+    SL, SR = Solid(sp.crystal(context["left_cif"]), left.get_chemical_formula(empirical=True)), \
+        Solid(sp.crystal(context["right_cif"]), right.get_chemical_formula(empirical=True))
+    SL.metal, SR.metal = (set(c.get_chemical_symbols()) <= METALS for c in (left, right))
+    runs, lb = segment(at, left, right)
+    probe = Probe(at, budget)
+    solids, thick = [], []
+    for r in runs:
+        if r[0] == "M":
+            s, t = film_solid(at, r, probe)
+        else:
+            s, t = (SL if r[0] == "L" else SR), r[2] - r[1]
+        s.metal = set(np.array(at.get_chemical_symbols())[r[3]]) <= METALS
+        solids.append(s); thick.append(t)
+    pairs = [(k, k + 1) for k in range(len(runs) - 1)]
+    els = [set(np.array(at.get_chemical_symbols())[r[3]]) for r in runs]
+    contacts, info = [], []
+    z = at.positions[:, 2]
+    for a, b in pairs:
+        planes = contact_planes(z, np.array(at.get_chemical_symbols()), runs[a], runs[b], els[a], els[b])
+        A, B = solids[a], solids[b]
+        r, S, S3 = 1.0, None, None
+        if A.metal and B.metal:
+            contacts.append(None); info.append(dict(r=1.0, S=None, z=planes, mix=None, metals=True)); continue
+        R, bv = None, None
+        if GOLDEN:
+            try:
+                zc, S, m1, m2 = probe.contact(planes, A, B); S3 = (m1, m2)
+                planes = [zc]
+                if A.metal != B.metal:
+                    k, step = (a, -1) if A.metal else (b, 1); block = []
+                    while 0 <= k < len(runs) and solids[k].metal:
+                        el = Counter(np.array(at.get_chemical_symbols())[runs[k][3]]).most_common(1)[0][0]
+                        block.append((el, None if k in (0, len(runs) - 1) else thick[k] * 1e-10)); k += step
+                    Sm = [s.Smin for s in (SL, SR) if s.metal and np.isfinite(s.Smin)]
+                    bv = float(np.sqrt(S / min(Sm))) if Sm else 1.0
+                    R = ElectronPhonon(block, bv)
+            except Exception as e:
+                log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = None
+        mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2]) if "M" not in (runs[a][0], runs[b][0]) else None
+        contacts.append(Contact(A, B, S, S3, mx, R))
+        info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx))
+    return SL, SR, runs, solids, thick, contacts, info, probe
+
+
+def conductance(SL, SR, solids, thick, contacts, T):
+    """Landauer conductance between the two outer crystals: contacts in series, the
+    contact resistance of every interior layer counted once."""
+    # joined metals are one block: electrons carry heat across their contact (None), and
+    # the member facing the non-metal passes it on, so inner metal layers of an outer
+    # block drop out of the series
+    real = [c for c in contacts if c is not None]
+    if not real:
+        return SL.G_rad(T)
+    inner = []
+    for k in range(1, len(solids) - 1):
+        if contacts[k - 1] is not None and contacts[k] is not None:
+            inner.append(solids[k])
+    R = sum(1 / c.G(T) for c in real) - sum(1 / s.G_rad(T) for s in inner)
+    return 1 / max(R, max(1 / c.G(T) for c in real))
+
+
+# ------------------------------------------------------------------ harness entry
+T_LOW = 15.0             # K: below it the frequency grid does not resolve the thermal phonons
+_T0 = time.time()
+
+
+def _describe(runs, solids, info):
+    return " | ".join(f"{r[0]}:{s.name}[{r[2] - r[1]:.0f}A]" for r, s in zip(runs, solids)) + "  " + \
+        "; ".join("metal block" if q.get("metals") else f"S={q['S']:.3g} mod {q['S3'][0] / q['S']:.2f}/{q['S3'][1] / q['S']:.2f}" + (f" bond {q['bv']:.2f}" if q.get("bv") is not None else "") if q.get("S")
+                  else "no probe" for q in info) + ("  mixed zones: " + str([q["mix"] for q in info if q.get("mix")]) if any(q.get("mix") for q in info) else "")
+
+
+def predict(cif_path, temperatures, context):
+    """One conductance (MW m^-2 K^-1) per temperature, from the three structure files."""
+    t = time.time()
+    try:
+        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 60)))
+        log(context.get("id"), _describe(runs, solids, info), f"({probe.n} force calls, {time.time() - t:.0f} s)")
+        f = lambda T: conductance(SL, SR, solids, thick, contacts, T)
+    except Exception as e:                                   # never leave a structure unanswered
+        log(context.get("id"), "analysis failed, bulk phonons only:", type(e).__name__, str(e)[:200])
+        from gc05 import read
+        SL, SR = (Solid(sp.crystal(context[k]), "crystal") for k in ("left_cif", "right_cif"))
+        same = read(context["left_cif"]).get_chemical_formula(empirical=True) == read(context["right_cif"]).get_chemical_formula(empirical=True)
+        c = Contact(SL, SR); f = (lambda T: SL.G_rad(T)) if same else c.G
+    deb = lambda T: 1 / sum(1 / float(np.sum(HBAR * W2 * dfdT(W2, T) * W2 ** 2 * (1 / s.vL ** 2 + 2 / s.vT ** 2)
+                                            * (W2 < s.vT * s.kD * 1e10))) for s in (SL, SR))
+    W2 = np.linspace(1e9, 6e13, 60000)
+    out = []
+    for T in map(float, temperatures):
+        g = f(T) if T >= T_LOW else f(T_LOW) * deb(T) / deb(T_LOW)
+        if not (np.isfinite(g) and g > 0):
+            raise ValueError(f"non-physical conductance {g} at {T} K")
+        out.append(float(g / 1e6))
+    log("   G =", ", ".join(f"{T:g}K:{g:.4g}" for T, g in zip(temperatures, out)))
+    return out
