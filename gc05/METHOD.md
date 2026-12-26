@@ -64,7 +64,31 @@ Entry 1's feedback (47% of Tier A; the request to remove fitted constants) also 
 
 ## 5. Results
 
-RESULTS_PLACEHOLDER
+Public tests (official harness and scorer, inside this image, no network): **4 of 4, eligible.**
+
+| Public test | This model | Threshold |
+| --- | --- | --- |
+| Al/Si, 100–700 K | +8, +1, 0, 0, −7, −11, −17% | ±20% |
+| Al/GaN, 100–700 K | +7, +3, +1, +3, +2, −3, −13% | ±20% |
+| 10 nm TiC in Cu/diamond | 1.70 (measured 1.48) | 1.04–1.92 |
+| Ti, Ni layers in Au/PMMA/Si | ×1.57, ×1.70 (measured ×1.95, ×2.36) | ≥ ×1.50 |
+
+Interfaces not in the public set, 300 K, on structures we built and relaxed with MACE. The two marked * exposed errors that
+we then corrected in the code, so they are checks, not blind tests.
+
+| Interface | Published | This model | Full-dispersion DMM, same phonons |
+| --- | --- | --- | --- |
+| AlN/GaN(0001) | 490 (wafer), 320 (bonded) | 520 | 547 |
+| AlN/4H-SiC(0001) | 470 | 766 | 806 |
+| GaN/4H-SiC(0001) | 305 (wafer), 230 (bonded) | 436 | 449 |
+| TiN/MgO (001), (111) | ~700, no orientation dependence | 419, 403 | 498, 491 |
+| Al on O- vs H-terminated diamond | O higher (×1.6 or more) | 116 vs 9 | 235 vs 235 |
+| Al/Si intermixed vs sharp * | lower when mixed | 321 vs 384 | 430 vs 430 |
+| GaAs/AlAs, four 1.1 nm periods * | conductivity of W/mK order | 107 (was 37) | – |
+
+On the five absolute values the mean error is 39%, the same as the full-dispersion DMM (38%). The gain over the
+DMM is in the response to the interface's structure and in the temperature dependence, not in absolute values
+of epitaxial non-metal pairs.
 
 ## 6. Limitations
 

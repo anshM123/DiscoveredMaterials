@@ -43,12 +43,11 @@ Everything is in [`tbc/`](tbc/):
 
 Runs fully offline after `python tbc/setup_offline.py` (see the `Dockerfile`).
 
-**Official evaluation harness:** `Dockerfile.gc05` builds the submission image on
-`discoveredmaterials/grandchallenge-05:0.1`, with `/workspace/predict.py` and
-[`METHOD.md`](gc05/METHOD.md). The adapter is `tbc/gc05.py`. On the public tests it
-passes **4 of 4** (eligible): Al/Si and Al/GaN within 15% at every temperature
-from 100 to 700 K, TiC ratio 1.42, and Ti/Ni layers ×1.70/×1.62. The official
-baselines pass at most 2 of 4.
+**Grand Challenge 05 harness, entry 2 (branch `entry-2`):** a structure-only model with no constant
+fitted to a conductance: `tbc/structure_model.py`, `tbc/structure_phonons.py`, described in
+[`gc05/METHOD.md`](gc05/METHOD.md). It passes 4 of 4 public tests. `Dockerfile.gc05` builds the submission image.
+Entry 1 (`tbc/gc05.py`, fitted constants; about 47% of the hidden Tier A) is on branch `docker-ready`; the numbers
+above describe that earlier model.
 
 ```bash
 cd tbc && pip install -r requirements.txt
