@@ -96,6 +96,18 @@ def crystal(path, verbose=True):
     return _MEM[h]
 
 
+def with_fc(path):
+    """crystal(path) in the file's own frame with force constants (None for disordered)."""
+    from gc05 import read
+    p = primitive(read(path))
+    if len(p) > MAX_CELL:
+        return None
+    d = crystal(path)
+    if "fc" in d and np.allclose(d["cell"], p.cell.array, atol=0.02):
+        return d
+    r = _compute(p); r["fp"] = d["fp"]; return r
+
+
 def cut_coupling(ph, p):
     """Force-constant coupling across a plane normal to z, S(z0) = sum over pairs
     i below, j above of |Phi_ij|^2 per area (eV^2/A^4 per A^2): (minimum, mean) over z0."""
@@ -187,5 +199,73 @@ def _compute(p):
     coth = 1 / np.tanh(np.clip(hbar * W[None] / (2 * kB * T_GRID[:, None]), 1e-9, 300))
     msd = (hbar / (2 * m_avg) * g[None] / W[None] * coth).sum(1) * DW * 1e20
     Smin, Smean = cut_coupling(ph, p)
-    return dict(M=M, D=D, Smin=Smin, Smean=Smean, V=V, nat=nat, n=nat / V, rho=mass / V, m_avg=m_avg / AMU, vL=vL, vT=vT, T=T_GRID, msd=msd,
+    return dict(fc=ph.force_constants.astype(np.float32), sc=sc, cell=p.cell.array, pos=p.get_scaled_positions(), Z=p.numbers, M=M, D=D, Smin=Smin, Smean=Smean, V=V, nat=nat, n=nat / V, rho=mass / V, m_avg=m_avg / AMU, vL=vL, vT=vT, T=T_GRID, msd=msd,
                 imag=float((f < -0.1).mean()), f_max=float(f.max()))
+
+
+# ------------------------------------------------------------------ k_par-resolved channels
+def plane_vectors(cell, tol=0.03):
+    """Shortest two independent in-plane (z = 0) lattice vectors (xy, A); None if absent."""
+    r = np.arange(-6, 7); I = np.array(np.meshgrid(r, r, r)).reshape(3, -1).T
+    v = I @ np.asarray(cell); v = v[(np.abs(v[:, 2]) < tol) & (np.linalg.norm(v, axis=1) > 0.5)][:, :2]
+    if not len(v):
+        return None
+    v = v[np.lexsort((np.round(v[:, 1], 2), np.round(v[:, 0], 2), np.round(np.linalg.norm(v, axis=1), 2)))]
+    for w in v[1:]:
+        if abs(v[0][0] * w[1] - v[0][1] * w[0]) > 0.2 * np.linalg.norm(v[0]) * np.linalg.norm(w):
+            return np.array([v[0], w])
+    return None
+
+
+def same_plane(c1, c2, tol=0.05):
+    """True if both crystals have the same in-plane Bravais lattice (a coherent interface:
+    every lattice vector of one is a lattice vector of the other)."""
+    a, b = plane_vectors(c1), plane_vectors(c2)
+    if a is None or b is None or abs(abs(np.linalg.det(a)) / abs(np.linalg.det(b)) - 1) > 0.02:
+        return False
+    k = a @ np.linalg.inv(b); return bool(np.all(np.abs((k - np.round(k)) @ b) < tol))
+
+
+def channels(d, plane, nk=10, nz=32):
+    """Number of channels per area, M_k(w) = N_k(w) / (2 pi A), and their mean normal group
+    velocity on an nk x nk grid of in-plane wavevectors of the lattice `plane`. N_k(w) is
+    counted exactly: half the number of times the bands w(k_par, q_z) cross w over one
+    period of q_z. The nk-average is scaled to the crystal's full-mesh M(w)."""
+    from phonopy import Phonopy
+    from phonopy.structure.atoms import PhonopyAtoms
+    p = d["cell"]; u = PhonopyAtoms(numbers=d["Z"], cell=p, scaled_positions=d["pos"])
+    ph = Phonopy(u, supercell_matrix=np.diag(d["sc"]), primitive_matrix=np.eye(3), symprec=1e-3)
+    ph.force_constants = d["fc"].astype(float)
+    B = np.linalg.inv(plane).T; area = abs(np.linalg.det(plane)); h = abs(np.linalg.det(p)) / area
+    f = (np.arange(nk) + 0.5) / nk; k = np.array([[x, y] for x in f for y in f]) @ B
+    qz = np.arange(nz) / nz / h
+    q = np.array([[a, b, c] for a, b in k for c in qz]) @ p.T            # reduced coordinates
+    ph.run_qpoints(q); w = 2 * np.pi * np.clip(ph.get_qpoints_dict()["frequencies"], 0, None) * 1e12
+    w = np.sort(w.reshape(nk * nk, nz, -1), axis=2); w2 = np.roll(w, -1, axis=1)
+    lo, hi = np.minimum(w, w2), np.maximum(w, w2); v = (hi - lo) / (2 * np.pi / (nz * h) * 1e10)
+    N = np.zeros((nk * nk, NW)); F = np.zeros_like(N)
+    for i in range(nk * nk):
+        a = np.searchsorted(W, lo[i].ravel()); b = np.searchsorted(W, hi[i].ravel())
+        for acc, wt in ((N, np.ones(a.size)), (F, v[i].ravel())):
+            c = np.bincount(a, wt, NW + 1) - np.bincount(b, wt, NW + 1); acc[i] = np.cumsum(c)[:NW]
+    V = np.divide(F, N, out=np.zeros_like(F), where=N > 0.5)
+    M = 0.5 * N / (2 * np.pi * area * 1e-20); m = M.mean(0)
+    M *= np.clip(np.divide(d["M"], m, out=np.ones_like(m), where=m > 0), 0.5, 2.0)
+    return M, V
+
+
+def _tz(d1, V1, d2, V2):
+    z1, z2 = float(d1["rho"]) * V1, float(d2["rho"]) * V2
+    return np.divide(4 * z1 * z2, (z1 + z2) ** 2, out=np.zeros_like(z1), where=(z1 + z2) > 0)
+
+
+def specular_flux(d1, d2, mid=None):
+    """Spectral flux that crosses a coherent interface with k_par conserved: at each k_par
+    the smaller number of channels, times the impedance factor 4 Z1 Z2/(Z1+Z2)^2, Z = rho v.
+    Equals M for two identical crystals. `mid`: a superlattice between them, whose own
+    Bloch phonons then carry the heat."""
+    pl = plane_vectors(d1["cell"]); M1, V1 = channels(d1, pl); M2, V2 = channels(d2, pl)
+    if mid is None:
+        return (_tz(d1, V1, d2, V2) * np.minimum(M1, M2)).mean(0)
+    M3, V3 = channels(mid, pl)
+    return (_tz(d1, V1, mid, V3) * _tz(mid, V3, d2, V2) * np.minimum(np.minimum(M1, M2), M3)).mean(0)

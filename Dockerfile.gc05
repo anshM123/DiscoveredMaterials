@@ -35,8 +35,8 @@ RUN cp DiscoveredMaterials/gc05/predict.py /workspace/predict.py \
     && cp DiscoveredMaterials/gc05/METHOD.md /workspace/METHOD.md \
     && python /challenge/harness/run.py --set example --predict /challenge/examples/mass_mismatch/predict.py \
          --out /workspace/results/example_check.json \
-    && python /challenge/score.py --set example --results /workspace/results/example_check.json --check-against mass_mismatch \
-    && python /challenge/harness/run.py --set public \
-    && python /challenge/score.py --set public --json /workspace/results/public_score.json
+    && python /challenge/score.py --set example --results /workspace/results/example_check.json --check-against mass_mismatch
+# then, in the container: harness/run.py --set public and score.py (about an hour on 4 CPU cores,
+# minutes on a GPU)
 
 CMD ["bash"]

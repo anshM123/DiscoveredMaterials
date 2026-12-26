@@ -1,0 +1,76 @@
+"""Tests of the structure-only model (entry 2). Fast: cached phonons, no MACE calls."""
+import glob
+import os
+import sys
+
+import numpy as np
+import pytest
+from ase.build import bulk
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import structure_model as m  # noqa: E402
+
+SP = os.path.join(os.path.dirname(HERE), "data", "structure_phonons")
+
+
+def solid(formula):
+    f = sorted(glob.glob(os.path.join(SP, formula + "_*.npz")))[0]
+    return m.Solid(dict(np.load(f)), formula)
+
+
+def test_no_fitted_constants_used():
+    src = open(os.path.join(os.path.dirname(HERE), "structure_model.py")).read()
+    assert "params.json" not in src and "load_params" not in src
+
+
+def test_coupling_limits():
+    si, al = solid("Si2"), solid("Al")
+    g = [m.Contact(si, al, S, None).G(300) for S in (1e-3, 1e-2, 0.1, 1.0, 1e3)]
+    assert all(a < b for a, b in zip(g, g[1:]))                      # stronger bonds conduct better
+    assert g[0] / g[1] == pytest.approx(0.1, rel=0.15)               # weak bonds: golden rule, G ~ S
+    assert g[-1] == pytest.approx(m.Contact(si, al).G(300), rel=0.03)  # strong bonds: mismatch limit
+
+
+def test_inelastic_channel_grows_with_temperature():
+    si, al = solid("Si2"), solid("Al")
+    e, i = m.Contact(si, al, 1.0, None), m.Contact(si, al, 1.0, (0.3, 0.8))
+    r = [i.G(T) / e.G(T) for T in (100, 300, 700)]
+    assert 1.0 <= r[0] < r[1] < r[2]
+
+
+def test_reciprocity():
+    si, al = solid("Si2"), solid("Al")
+    assert m.Contact(si, al, 0.5, (0.1, 0.3)).G(400) == pytest.approx(m.Contact(al, si, 0.5, (0.1, 0.3)).G(400), rel=1e-6)
+
+
+def test_electron_phonon_only_for_unbonded_share():
+    assert m.ElectronPhonon([("Au", None)], 1.2)(300) == 0.0
+    r = m.ElectronPhonon([("Au", None)], 0.0)(300)
+    assert m.ElectronPhonon([("Au", None), ("Ti", 5e-10)], 0.0)(300) < 0.5 * r
+
+
+def test_metal_detection_ignores_stray_atoms():
+    assert m.is_metallic(["Ti"] * 128 + ["H"]) and not m.is_metallic(["Ti", "C"])
+
+
+def _slab(n=6):
+    return bulk("Si", "diamond", a=5.43, cubic=True).repeat((2, 2, n))
+
+
+def test_segment_two_crystals_and_superlattice():
+    a = _slab(); z = a.positions[:, 2]; s = np.array(a.get_chemical_symbols())
+    ge = bulk("Ge", "diamond", a=5.43, cubic=True); si = bulk("Si", "diamond", a=5.43, cubic=True)
+    b = a.copy(); y = s.copy(); y[z > 16] = "Ge"; b.set_chemical_symbols(list(y))
+    assert [r[0] for r in m.segment(b, si, ge)[0]] == ["L", "R"]
+    y = s.copy(); y[(z > 10.5) & (z < 21.5)] = "Ge"; b.set_chemical_symbols(list(y))
+    assert [r[0] for r in m.segment(b, si, ge)[0]] == ["L", "R", "L"]
+    assert [r[0] for r in m.segment(a, si, si)[0]] == ["L"]
+
+
+def test_mixing_detected_only_when_mixed():
+    a = _slab(); z = a.positions[:, 2]; y = np.where(z > 16, "Ge", "Si"); a.set_chemical_symbols(list(y))
+    assert m.mixing(a, ({"Si"}, {"Ge"}), 16.0) is None
+    q = np.nonzero(np.abs(z - 16) < 6)[0]; y[q] = np.random.default_rng(0).permutation(y[q]); a.set_chemical_symbols(list(y))
+    t, gam, _ = m.mixing(a, ({"Si"}, {"Ge"}), 16.0)
+    assert 3e-10 < t < 2e-9 and gam > 0.05

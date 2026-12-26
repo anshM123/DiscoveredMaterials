@@ -42,6 +42,11 @@ METALS = set("""Li Na K Rb Cs Be Mg Ca Sr Ba Sc Y La Ce Nd Gd Ti Zr Hf V Nb Ta C
 Ni Pd Pt Cu Ag Au Zn Cd Hg Al Ga In Tl Sn Pb Bi""".split())
 
 
+def is_metallic(symbols):
+    """A layer made (at least 90%) of metallic elements; a few stray atoms do not matter."""
+    return float(np.mean([x in METALS for x in symbols])) >= 0.9
+
+
 def contact_K(S, n):
     """Stiffness per area (N/m^3) of a contact with coupling S (eV^2/A^6) carried by
     N = n^(2/3) atoms per area: N springs k with S/3 = N k^2 per direction -> K = N k."""
@@ -313,12 +318,25 @@ def film_solid(at, run, probe):
     return debye_solid(n, mu, v, v, "film " + label), t
 
 
+def k_min(s, T):
+    """Cahill-Watson-Pohl minimum thermal conductivity (W/mK) of a Debye solid."""
+    out = 0.0
+    for v, g in ((s.vL, 1), (s.vT, 2)):
+        th = HBAR * v * s.kD * 1e10 / KB; x = np.linspace(1e-6, min(th / T, 60.0), 2000)
+        y = x ** 3 * np.exp(-x) / (-np.expm1(-x)) ** 2
+        out += g * v * (T / th) ** 2 * float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
+    return (np.pi / 6) ** (1 / 3) * KB * s.n ** (2 / 3) * out
+
+
+def film_order(at, q):
+    """Spread of the coordination numbers in a film (0 for a crystal, >0.4 when disordered)."""
+    i, j = _bonds(at); cn = np.bincount(i, minlength=len(at)); sy = np.array(at.get_chemical_symbols())
+    z = at.positions[q, 2]; core = q[(z > z.min() + 2.0) & (z < z.max() - 2.0)]
+    core = core if len(core) >= 8 else q
+    return float(np.mean([cn[core[sy[core] == e]].std() for e in set(sy[core])]))
+
+
 # ------------------------------------------------------------------ contact
-def spring(w, K, Z1, Z2):
-    z = np.divide(Z1 * Z2, Z1 + Z2, out=np.zeros_like(w), where=(Z1 + Z2) > 0)
-    return 1 / (1 + (w * z / K) ** 2)
-
-
 def surface_factor(s):
     """Local density of states of the outermost atom relative to the bulk. The golden rule
     (Caroli formula) joins two separate half-solids, so it needs their end atoms; for the
@@ -365,7 +383,7 @@ class Contact:
             g = golden_flux(s1, s2, S)
             Mel = np.divide(g * Mel, g + Mel, out=np.zeros_like(W), where=(g + Mel) > 0)
         if DISORDER and mix:
-            t, gam = mix                                       # m, mass variance
+            t, gam = mix[:2]                                   # m, mass variance
             inv = 0.0
             for s in (s1, s2):
                 v = np.divide(4 * s.M, s.D, out=np.zeros_like(W), where=s.D > 0)
@@ -394,8 +412,11 @@ class Contact:
 
     def G(self, T):
         el, lim, P = self.parts(T)
-        g = (1 - P) * el + P * lim
-        return g if self.Reph is None else 1 / (1 / g + self.Reph(T))
+        R = 1 / ((1 - P) * el + P * lim)
+        if DISORDER and self.mix and self.mix[2]:
+            # bonding disorder: the mixed zone conducts like a glass of the two solids
+            R += self.mix[0] * 0.5 * (1 / k_min(self.s1, T) + 1 / k_min(self.s2, T))
+        return 1 / (R + (self.Reph(T) if self.Reph is not None else 0.0))
 
 
 class ElectronPhonon:
@@ -440,7 +461,12 @@ def mixing(at, lb_els, zc, width=9.0):
         num += wgt * mm.var() / mm.mean() ** 2; den += wgt
     # a sharp contact smeared by the 2.4 A window has t = 1.6 A
     t = max(0.0, t - 1.6)
-    return (t * 1e-10, num / den) if t > 0.8 and den > 0 else None
+    if t <= 0.8 or den <= 0:
+        return None
+    q = np.nonzero(np.abs(z - zc) < max(2.0, t / 2))[0]
+    i, j = _bonds(at); cn = np.bincount(i, minlength=len(at))
+    spread = float(np.mean([cn[q[sy[q] == e]].std() for e in set(sy[q])]))
+    return (t * 1e-10, num / den, spread > 0.4)
 
 
 def contact_planes(z, sy, ra, rb, ea, eb):
@@ -462,6 +488,22 @@ def contact_planes(z, sy, ra, rb, ea, eb):
     return sorted(c) or [(za + zb) / 2]
 
 
+def superlattice_flux(cif_path, context):
+    """Short-period superlattice (a repeating file with a small unit cell, coherent with both
+    crystals): the flux carried by its own Bloch phonons between the two contacts."""
+    try:
+        from gc05 import read
+        from mace_model import device
+        if len(sp.primitive(read(cif_path))) > (60 if device() == "cuda" else 20):
+            return None                                      # long period: layer by layer
+        d1, d2, m = sp.with_fc(context["left_cif"]), sp.with_fc(context["right_cif"]), sp.with_fc(cif_path)
+        if any(x is None for x in (d1, d2, m)) or not (sp.same_plane(d1["cell"], d2["cell"]) and sp.same_plane(d1["cell"], m["cell"])):
+            return None
+        return sp.specular_flux(d1, d2, m)
+    except Exception as e:
+        log("superlattice phonons unavailable:", type(e).__name__, str(e)[:120]); return None
+
+
 def analyse(cif_path, context, budget=None):
     from gc05 import read
     at = read(cif_path); at.info["periodic"] = bool(context.get("periodic_along_c"))
@@ -470,19 +512,22 @@ def analyse(cif_path, context, budget=None):
     left, right = read(context["left_cif"]), read(context["right_cif"])
     SL, SR = Solid(sp.crystal(context["left_cif"]), left.get_chemical_formula(empirical=True)), \
         Solid(sp.crystal(context["right_cif"]), right.get_chemical_formula(empirical=True))
-    SL.metal, SR.metal = (set(c.get_chemical_symbols()) <= METALS for c in (left, right))
+    SL.metal, SR.metal = (is_metallic(c.get_chemical_symbols()) for c in (left, right))
     runs, lb = segment(at, left, right)
     probe = Probe(at, budget)
     solids, thick = [], []
     for r in runs:
         if r[0] == "M":
             s, t = film_solid(at, r, probe)
+            s.disordered = film_order(at, r[3]) > 0.4 or s.name.startswith("molecular")
         else:
             s, t = (SL if r[0] == "L" else SR), r[2] - r[1]
-        s.metal = set(np.array(at.get_chemical_symbols())[r[3]]) <= METALS
+        s.metal = is_metallic(np.array(at.get_chemical_symbols())[r[3]])
+        s.element = Counter(np.array(at.get_chemical_symbols())[r[3]]).most_common(1)[0][0]
         solids.append(s); thick.append(t)
     pairs = [(k, k + 1) for k in range(len(runs) - 1)]
-    els = [set(np.array(at.get_chemical_symbols())[r[3]]) for r in runs]
+    pure = dict(L=set(left.get_chemical_symbols()), R=set(right.get_chemical_symbols()))
+    els = [pure[r[0]] if r[0] in pure else set(np.array(at.get_chemical_symbols())[r[3]]) for r in runs]
     contacts, info = [], []
     z = at.positions[:, 2]
     for a, b in pairs:
@@ -520,12 +565,27 @@ def conductance(SL, SR, solids, thick, contacts, T):
     # block drop out of the series
     real = [c for c in contacts if c is not None]
     if not real:
-        return SL.G_rad(T)
+        # metals only: electrons cross the contacts (electron diffuse mismatch, literature
+        # Sommerfeld coefficients and Fermi velocities)
+        from predict import G_edmm
+        R = 0.0
+        for a, b in zip(solids[:-1], solids[1:]):
+            try:
+                g = G_edmm(a.element, b.element, T) if a.element != b.element else np.inf
+            except Exception:
+                g = 0.0
+            R += 0.0 if np.isinf(g) else 1 / g if g > 0 else 1 / min(a.G_rad(T), b.G_rad(T))
+        return 1 / R if R > 0 else SL.G_rad(T)
     inner = []
     for k in range(1, len(solids) - 1):
         if contacts[k - 1] is not None and contacts[k] is not None:
             inner.append(solids[k])
     R = sum(1 / c.G(T) for c in real) - sum(1 / s.G_rad(T) for s in inner)
+    # diffusive resistance of disordered films beyond the first molecular layer (0.5 nm) of
+    # each contact, which the contact conductances already contain
+    for s, t in zip(solids[1:-1], thick[1:-1]):
+        if getattr(s, "disordered", False) and not s.metal:
+            R += max(0.0, t * 1e-10 - 1.0e-9) / k_min(s, T)
     return 1 / max(R, max(1 / c.G(T) for c in real))
 
 
@@ -544,9 +604,14 @@ def predict(cif_path, temperatures, context):
     """One conductance (MW m^-2 K^-1) per temperature, from the three structure files."""
     t = time.time()
     try:
-        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 60)))
+        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 300)))
         log(context.get("id"), _describe(runs, solids, info), f"({probe.n} force calls, {time.time() - t:.0f} s)")
         f = lambda T: conductance(SL, SR, solids, thick, contacts, T)
+        if context.get("periodic_along_c") and len(runs) > 2 and not any(q.get("mix") for q in info) and not (SL.metal or SR.metal):
+            Msl = superlattice_flux(cif_path, context)
+            if Msl is not None:                              # waves of the whole lattice, or
+                h = lambda T: float(np.sum(HBAR * W * dfdT(W, T) * Msl) * DW)      # layer by layer,
+                f = (lambda g: lambda T: max(g(T), h(T)))(f)                       # whichever carries more
     except Exception as e:                                   # never leave a structure unanswered
         log(context.get("id"), "analysis failed, bulk phonons only:", type(e).__name__, str(e)[:200])
         from gc05 import read
