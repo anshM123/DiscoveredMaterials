@@ -117,3 +117,13 @@ def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
 
 def test_pace_keeps_every_structure_answered():
     assert m.pace(0) == (3, True) and m.pace(3 * 3600) == (1, True) and m.pace(3.7 * 3600) == (1, False)
+
+
+def test_long_waves_cross_weak_contacts():
+    """Bonds act together on a long wave: at 5-15 K even a van der Waals contact approaches
+    the mismatch limit; at 300 K it stays the bottleneck."""
+    si, al = solid("Si2"), solid("Al"); K = (4e19, 1e19)
+    free, weak, alone = m.Contact(si, al), m.Contact(si, al, 1e-3, None, K=K), m.Contact(si, al, 1e-3, None)
+    lowest = weak.Mel[0] / free.Mel[0]
+    assert lowest > 0.9 and alone.Mel[0] / free.Mel[0] < 0.5
+    assert alone.G(300) < weak.G(300) < 0.3 * free.G(300)

@@ -311,6 +311,12 @@ class Probe:
             for T, out in ((T1, M1), (T2, M2)):
                 y = x * np.where(z <= zc, np.sqrt(A.msd(T) / 3), np.sqrt(B.msd(T) / 3))[:, None]
                 out.append(((resp(zc, u, p0 + y) - f0) ** 2).sum())
+        # collective stiffness: the lower side displaced rigidly along z, x and y
+        k = []
+        for c in (2, 0, 1):
+            u = np.zeros_like(p0); u[z <= zc, c] = DELTA
+            k.append((0.5 * (self._forces(a, p0 + u) - self._forces(a, p0 - u)))[z > zc, c].sum() / DELTA / area)
+        self.K = (float(k[0]) * EVEXP2 * 1e20, float(0.5 * (k[1] + k[2])) * EVEXP2 * 1e20)
         return zc, *(float(np.mean(v)) / area for v in (S, M1, M2))
 
     def stiffness(self, idx):
@@ -408,15 +414,23 @@ def inelastic_flux(s1, s2, S3, T):
 
 class Contact:
     """One contact between two solids. S: harmonic coupling (eV^2/A^6) across it;
-    S3: its thermal modulation at T1 and T2; mix: disordered zone."""
+    S3: its thermal modulation at T1 and T2; mix: disordered zone; K: collective normal and
+    shear stiffness (N/m^3)."""
 
-    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None):
-        self.s1, self.s2, self.S, self.S3, self.mix, self.Reph = s1, s2, S, S3, mix, Reph
+    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None):
+        self.s1, self.s2, self.S, self.S3, self.mix, self.Reph, self.K = s1, s2, S, S3, mix, Reph, K
         M1, M2 = s1.M, s2.M
         Mel = np.divide(M1 * M2, M1 + M2, out=np.zeros_like(W), where=(M1 + M2) > 0)
         if GOLDEN and S is not None:
-            g = golden_flux(s1, s2, S)
-            Mel = np.divide(g * Mel, g + Mel, out=np.zeros_like(W), where=(g + Mel) > 0)
+            # transmission t/(1+t) of the mismatch flux; t: bonds acting independently (golden
+            # rule) plus all bonds acting together on a long wave, (K / w z)^2 with
+            # z = Z1 Z2/(Z1+Z2): alone it gives the spring-layer result 1/(1+(w z/K)^2)
+            t0 = np.divide(golden_flux(s1, s2, S), Mel, out=np.full_like(W, 1e12), where=Mel > 0); f = 0.0
+            for c, k, v in ((1 / 3, 0, "vL"), (2 / 3, 1, "vT")):
+                z1, z2 = s1.rho * getattr(s1, v), s2.rho * getattr(s2, v)
+                t = t0 + ((max(K[k], 0.0) * (z1 + z2) / (z1 * z2) / W) ** 2 if K is not None else 0.0)
+                f = f + c * t / (1 + t)
+            Mel = Mel * f
         if DISORDER and mix:
             t, gam = mix[:2]                                   # m, mass variance
             inv = 0.0
@@ -572,10 +586,10 @@ def analyse(cif_path, context, budget=None):
         r, S, S3 = 1.0, None, None
         if A.metal and B.metal:
             contacts.append(None); info.append(dict(r=1.0, S=None, z=planes, mix=None, metals=True)); continue
-        R, bv = None, None
+        R, bv, K = None, None, None
         if GOLDEN:
             try:
-                zc, S, m1, m2 = probe.contact(planes, A, B); S3 = (m1, m2)
+                zc, S, m1, m2 = probe.contact(planes, A, B); S3, K = (m1, m2), probe.K
                 planes = [zc]
                 if A.metal != B.metal:
                     k, step = (a, -1) if A.metal else (b, 1); block = []
@@ -586,10 +600,10 @@ def analyse(cif_path, context, budget=None):
                     bv = float(np.sqrt(S / min(Sm))) if Sm else 1.0
                     R = ElectronPhonon(block, bv)
             except Exception as e:
-                log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = None
+                log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2]) if "M" not in (runs[a][0], runs[b][0]) else None
-        contacts.append(Contact(A, B, S, S3, mx, R))
-        info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx))
+        contacts.append(Contact(A, B, S, S3, mx, R, K))
+        info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx, K=K))
     return SL, SR, runs, solids, thick, contacts, info, probe
 
 
