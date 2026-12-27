@@ -145,5 +145,5 @@ python /challenge/score.py --set public --json /workspace/results/public_score.j
 Late in a long run (after 2.6 h) contacts are sampled once instead of three times, and after 3.5 h not probed at all, so that
 every structure is answered within the 4 h limit. Runs without network access. The GPU is checked once against the CPU's forces; after any GPU error (memory, driver, wrong numbers) the
 structure is finished on the CPU. On a GPU a structure needs roughly 24–60 MACE force calls on at most 2,600 atoms plus the
-phonons of crystals not seen before; on 4 CPU cores it takes 1–8 minutes.
+phonons of crystals not seen before; on 4 CPU cores it takes 1–9 minutes.
 AI use: code and analysis were developed with Claude (Anthropic) as a coding agent under the authors' direction.
