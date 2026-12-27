@@ -74,7 +74,14 @@ Replacing the chain formula for the outermost atoms by surface vibrations comput
 
 ## 5. Results
 
-RESULTS_PLACEHOLDER
+Public tests (official harness and scorer, inside this image, no network): **4 of 4, eligible.**
+
+| Public test | This model | Threshold |
+| --- | --- | --- |
+| Al/Si, 100–700 K | +8, +1, −1, −1, −9, −12, −19% | ±20% |
+| Al/GaN, 100–700 K | +7, +3, +1, +3, +2, −2, −13% | ±20% |
+| 10 nm TiC in Cu/diamond | 1.62 (measured 1.48) | 1.04–1.92 |
+| Ti, Ni layers in Au/PMMA/Si | ×1.65, ×1.70 (measured ×1.95, ×2.36) | ≥ ×1.50 |
 
 Published values at 300 K, structures built by us and relaxed with MACE (MW m⁻² K⁻¹):
 
