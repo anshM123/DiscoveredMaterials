@@ -640,7 +640,7 @@ def predict(cif_path, temperatures, context):
     """One conductance (MW m^-2 K^-1) per temperature, from the three structure files."""
     t = time.time()
     try:
-        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 300)))
+        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 650)))
         log(context.get("id"), _describe(runs, solids, info), f"({probe.n} force calls, {time.time() - t:.0f} s)")
         f = lambda T: conductance(SL, SR, solids, thick, contacts, T)
         if context.get("periodic_along_c") and len(runs) > 2 and not any(q.get("mix") for q in info) and not (SL.metal or SR.metal):

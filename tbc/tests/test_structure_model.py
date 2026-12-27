@@ -29,7 +29,7 @@ def test_no_fitted_constants_used():
 
 def test_coupling_limits():
     si, al = solid("Si2"), solid("Al")
-    g = [m.Contact(si, al, S, None).G(300) for S in (1e-3, 1e-2, 0.1, 1.0, 1e3)]
+    g = [m.Contact(si, al, S, None).G(300) for S in (1e-5, 1e-4, 0.1, 1.0, 1e3)]
     assert all(a < b for a, b in zip(g, g[1:]))                      # stronger bonds conduct better
     assert g[0] / g[1] == pytest.approx(0.1, rel=0.15)               # weak bonds: golden rule, G ~ S
     assert g[-1] == pytest.approx(m.Contact(si, al).G(300), rel=0.03)  # strong bonds: mismatch limit
@@ -92,3 +92,24 @@ def test_optical_modes_cost_quanta():
     si = solid("Si2")
     r = [si.G_reach(300, 6e13, lam) for lam in (0.0, 0.3, 1.0)]
     assert r[0] < r[1] < r[2] and r[2] == pytest.approx(si.G_rad(300), rel=0.03)
+
+
+def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
+    """The probe must finish on the CPU when the GPU runs out of memory."""
+    import mace_model
+    import structure_phonons as sp
+
+    class Calc:
+        def __init__(self, ok):
+            self.ok = ok
+
+        def get_forces(self, atoms=None):
+            if not self.ok:
+                raise RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB")
+            return np.ones((len(atoms), 3))
+    monkeypatch.setenv("TBC_DEVICE", "cuda")
+    monkeypatch.setattr(mace_model, "calculator", lambda dtype="float64", dispersion=False: Calc(True))
+    monkeypatch.setitem(sp._CALC, "float32", Calc(False))
+    a = _slab(1); a.calc = sp._CALC["float32"]
+    f = m.Probe(a)._forces(a, a.positions.copy())
+    assert f.shape == (len(a), 3) and os.environ["TBC_DEVICE"] == "cpu" and sp._CALC["float32"].ok

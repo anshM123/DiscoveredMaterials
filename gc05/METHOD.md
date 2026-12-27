@@ -27,11 +27,17 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   M_g(ω) = (π/2) S g₁g₂/(ω² m₁m₂), with g the density of states per degree of freedom of the outermost atoms: bulk
   value times 2(1−ω²/ω_max²), the exact ratio for the end of a semi-infinite chain. Strong bonds leave the mismatch
   limit; weak (van der Waals) bonds dominate.
+* **Why these two limits add in series.** Two coupled chains transmit t/(1+t/4)² (t the golden-rule transmission, full
+  transmission from t = 4). A diffuse contact sums many atomic contributions with random phases, so t is exponentially
+  distributed; the average of the exact expression equals t/(1+t) within 0.02 (a unit test checks this).
 * **Inelastic.** The modulated coupling S_mod lets a quantum ω leave one side as ω′ on the other. Its golden-rule
   conductance q competes with the elastic passage g through the same bonds: a share P = q/(q+g+G_lim) of the transfer
-  is not frequency-conserving and has the limit G_lim = G₁G₂/(G₁+G₂), G_i the radiation limits. S_mod is
-  interpolated in ⟨u²⟩ between the two measured temperatures and cannot exceed S (validity of the expansion). This
-  produces the rise above 400 K.
+  is not frequency-conserving and has the limit G_lim = G₁G₂/(G₁+G₂). G_i counts the channels that can be reached:
+  acoustic branches in full (energy exchange with the substrate's acoustic modes, not its optical ones, describes measured
+  Al/Si and Al/sapphire: arXiv:1910.05893), and an optical mode that needs n quanta of the softer side with weight
+  (S_mod/S)^(n−1), one factor of the measured modulation per extra quantum. S_mod is interpolated in ⟨u²⟩ between the two
+  measured temperatures and cannot exceed S. Contact atoms get their own thermal amplitude, ⟨u²⟩ scaled by the
+  MACE self force constants (bulk/contact; e.g. ×1.36 for Si and ×1.19 for Al at Al/Si).
 * **Mixed zones.** From the concentration profile: Tamura mass-disorder scattering, and, if the coordination in the zone is
   disordered, the minimum thermal conductivity (Cahill–Watson–Pohl) over its thickness.
 * **Electrons.** Metal layers in contact form one block. The electron–phonon step of a metal block (Majumdar–Reddy
@@ -57,38 +63,36 @@ used.
 
 ## 4. How the model was chosen (please read)
 
-The equations contain no fitted number, but the *form* of the model was selected while looking at the four public
-tests: we tried a spring-type bond factor, bulk instead of surface spectral functions, a Debye–Waller inelastic share,
-and a universal electron–phonon resistance, and dropped them. The public tests are therefore not a blind validation.
-Entry 1's feedback (47% of Tier A; the request to remove fitted constants) also guided the redesign.
+The equations contain no fitted number, but the *form* of the model was selected while looking at data. Tried and dropped:
+a spring-type bond factor, a Debye–Waller inelastic share, a universal electron–phonon resistance, k_∥-conserving transport
+for single interfaces, bulk instead of surface spectral functions, and three other definitions of G_lim. The four public tests
+and the published Al/sapphire and Au/diamond values were in view during this selection, so agreement with them is not a
+blind validation. The other metals on diamond, silicon and sapphire below were not used to choose anything.
+
+Replacing the chain formula for the outermost atoms by surface vibrations computed from each crystal's own force constants
+(`structure_phonons.surface_ratio`) changes the conductances by 2–15%.
 
 ## 5. Results
 
-Public tests (official harness and scorer, inside this image, no network): **4 of 4, eligible.**
+RESULTS_PLACEHOLDER
 
-| Public test | This model | Threshold |
-| --- | --- | --- |
-| Al/Si, 100–700 K | +8, +1, 0, 0, −7, −11, −17% | ±20% |
-| Al/GaN, 100–700 K | +7, +3, +1, +3, +2, −3, −13% | ±20% |
-| 10 nm TiC in Cu/diamond | 1.70 (measured 1.48) | 1.04–1.92 |
-| Ti, Ni layers in Au/PMMA/Si | ×1.57, ×1.70 (measured ×1.95, ×2.36) | ≥ ×1.50 |
-
-Interfaces not in the public set, 300 K, on structures we built and relaxed with MACE. The two marked * exposed errors that
-we then corrected in the code, so they are checks, not blind tests.
+Published values at 300 K, structures built by us and relaxed with MACE (MW m⁻² K⁻¹):
 
 | Interface | Published | This model | Full-dispersion DMM, same phonons |
 | --- | --- | --- | --- |
-| AlN/GaN(0001) | 490 (wafer), 320 (bonded) | 520 | 547 |
-| AlN/4H-SiC(0001) | 470 | 766 | 806 |
-| GaN/4H-SiC(0001) | 305 (wafer), 230 (bonded) | 436 | 449 |
-| TiN/MgO (001), (111) | ~700, no orientation dependence | 419, 403 | 498, 491 |
-| Al on O- vs H-terminated diamond | O higher (×1.6 or more) | 116 vs 9 | 235 vs 235 |
-| Al/Si intermixed vs sharp * | lower when mixed | 321 vs 384 | 430 vs 430 |
-| GaAs/AlAs, four 1.1 nm periods * | conductivity of W/mK order | 107 (was 37) | – |
+| Al/sapphire(0001), 100 / 210 / 300 / 480 K (seen) | 178 / 308 / 345 / 358 | 190 / 327 / 369 / 423 | 350 at 300 K |
+| Au/diamond (seen) | 40–76 | 60 | 26 |
+| Pt/diamond | 145 | 120 | 46 |
+| Pb/diamond | 30 | 20 | 6 |
+| Al/diamond, clean / O- / H-terminated | up to ~230 / 180–230 / 23–54 | 282 / 249 / 11 | 148 / 148 / 148 |
+| Au/Si | 43 | 177 | 158 |
+| Pt/Si | 80–150 | 273 | 228 |
+| Al/Si with 1 nm Ta | 70 (250 without) | 231 (377 without) | 219 |
 
-On the five absolute values the mean error is 39%, the same as the full-dispersion DMM (38%). The gain over the
-DMM is in the response to the interface's structure and in the temperature dependence, not in absolute values
-of epitaxial non-metal pairs.
+The model improves clearly on the DMM for metals on diamond and in its response to termination and bonding. It does not
+improve on it for heavy metals on silicon, where both are 2–4 times too high (the measured wafers may carry a native oxide, which
+our structures lack; we have not tested this), nor for absolute values of epitaxial non-metal pairs (earlier version of this
+model: 39% mean error on AlN/GaN, AlN/SiC, GaN/SiC and TiN/MgO, DMM 38%).
 
 ## 6. Limitations
 
@@ -103,6 +107,6 @@ python /challenge/harness/run.py --set public
 python /challenge/score.py --set public --json /workspace/results/public_score.json
 ```
 
-Runs without network access. On a GPU a structure needs roughly 20–40 MACE force calls on at most 2,600 atoms plus the
+Runs without network access. On a GPU a structure needs roughly 24–60 MACE force calls on at most 2,600 atoms plus the
 phonons of crystals not seen before; on 4 CPU cores it takes 1–8 minutes.
 AI use: code and analysis were developed with Claude (Anthropic) as a coding agent under the authors' direction.
