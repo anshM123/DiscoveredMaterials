@@ -104,6 +104,35 @@ def debye_solid(n, m_amu, vL, vT, name):
     return Solid(dict(M=M, D=D, n=n, rho=n * m, m_avg=m_amu, msd=msd, vL=vL, vT=vT), name)
 
 
+def sheet_solid(n2, sigma, d, Kn, Kt, w2z, w2xy, m_amu, name):
+    """Stack of sheets held together by weak forces (graphene, h-BN, MoS2 ...).
+    n2: atoms per area and sheet (1/m^2); sigma: mass per area of a sheet (kg/m^2); d:
+    spacing (m); Kn, Kt: normal / shear stiffness per area between neighbouring sheets
+    (N/m^3); w2z, w2xy: mean square frequency (rad^2/s^2) of the atoms out of / in the plane.
+    Along c the sheets are a chain, w^2 = (4K/sigma) sin^2(k_z d/2). In the plane, normal
+    displacements bend the sheet (w^2 ~ k^4) and slide it against its neighbours; the two
+    others are ordinary sound. The in-plane scales follow from the mean square frequencies."""
+    Kn, Kt = max(Kn, 1e17), max(Kt, 1e16); q2 = 4 * np.pi * n2; rho = sigma / d
+    nk, nz = 4000, 400; x = (np.arange(nk) + 0.5) / nk; kz = (np.arange(nz) + 0.5) / nz * np.pi / d
+    M, D = np.zeros(len(W)), np.zeros(len(W)); edges = np.concatenate([[W[0] - DW / 2], W + DW / 2])
+    dV = np.pi * q2 / nk * (np.pi / d / nz) / (8 * np.pi ** 3)     # k-space cell / (2 pi)^3, k_z > 0
+    for K, w2, g, bend in ((Kn, w2z, 1, True), (Kt, w2xy, 2, False)):
+        chain = 4 * K / sigma * np.sin(kz * d / 2) ** 2; left = max(w2 - 2 * K / sigma, 1e-3 * w2)
+        if bend:
+            sl = min(Kt / sigma * d * d * q2 * 0.5, 0.5 * left)   # sliding against the neighbours
+            plane = 2 * sl * x + 3 * (left - sl) * x ** 2         # x = (k/k_max)^2, uniform in the disc
+        else:
+            plane = 2 * left * x
+        w = np.sqrt(plane[:, None] + chain[None])
+        vz = (K / sigma * d * np.sin(kz * d))[None] / w
+        D += 2 * g * dV * np.histogram(w, edges)[0] / DW
+        M += g * dV * np.histogram(w, edges, weights=vz)[0] / DW
+    n = n2 / d; m = m_amu * AMU; c = 1 / np.tanh(np.clip(HBAR * W[None] / (2 * KB * T_GRID[:, None]), 1e-9, 300))
+    msd = (HBAR / (2 * m) * (D / n)[None] / W[None] * c).sum(1) * DW * 1e20
+    v = lambda K: d * np.sqrt(K / sigma)
+    return Solid(dict(M=M, D=D, n=n, rho=rho, m_avg=m_amu, msd=msd, vL=v(Kn), vT=v(Kt)), name)
+
+
 # ------------------------------------------------------------------ layers
 def _bonds(at, scale=1.22):
     from ase.neighborlist import neighbor_list
@@ -122,6 +151,17 @@ def _envs(at, els):
 
 
 def segment(at, left, right):
+    """Layers of the interface file (see _segment). If one of two different crystals is not
+    found, no atom has the full surroundings of its crystal (layers one or two planes thin):
+    label the atoms by the elements that only one crystal contains."""
+    fin, lb = _segment(at, left, right)
+    if left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True) or {"L", "R"} <= {r[0] for r in fin}:
+        return fin, lb
+    f2, l2 = _segment(at, left, right, by_element=True)
+    return (f2, l2) if {"L", "R"} <= {r[0] for r in f2} else (fin, lb)
+
+
+def _segment(at, left, right, by_element=False):
     """Label every atom L / R (bonding environment of the left / right crystal) or M,
     and return the sequence of layers along c: [(kind, z_lo, z_hi, atom indices)]."""
     els = sorted(set(at.get_chemical_symbols()) | set(left.get_chemical_symbols()) | set(right.get_chemical_symbols()))
@@ -144,6 +184,13 @@ def segment(at, left, right):
     lb = np.where(np.minimum(dL, dR) > 0.45, "M", np.where(dL <= dR, "L", "R"))
     if same:
         lb = np.where(np.minimum(dL, dR) > 0.45, "M", "L")
+    if by_element:                                           # shared elements follow the plane below
+        sy = np.array(at.get_chemical_symbols()); a_, b_ = set(left.get_chemical_symbols()), set(right.get_chemical_symbols())
+        o = np.isin(sy, list(a_ - b_)), np.isin(sy, list(b_ - a_)); k = np.nonzero(o[0] | o[1])[0]
+        if o[0].any() and o[1].any():
+            lb = np.where(o[0], "L", np.where(o[1], "R", "?"))
+            for a in np.nonzero(lb == "?")[0]:
+                dz = z[a] - z[k]; dz = np.where(dz > -0.3, np.abs(dz), 99.0 - dz); lb[a] = lb[k[int(np.argmin(dz))]]
     # profile: majority label of the atoms within 1.6 A of each height
     grid = np.arange(z.min(), z.max() + 0.25, 0.25); prof = []
     for g in grid:
@@ -192,6 +239,19 @@ def segment(at, left, right):
     for r in merged:
         fin.extend(_split_film(at, r) if r[0] == "M" else [r])
     return fin, lb
+
+
+def sheets(at, q):
+    """Heights that separate a film into sheets with no bond across them, and whether the film
+    as a whole is unbonded from both sides: ([cuts], isolated). Uses the bond list."""
+    z = at.positions[:, 2]; isf = np.zeros(len(at), bool); isf[q] = True
+    i, j = _bonds(at); out = isf[i] & ~isf[j]
+    zs = np.sort(z[q]); g = np.diff(zs); i, j = i[isf[i] & isf[j]], j[isf[i] & isf[j]]; cuts = []
+    for k in np.nonzero(g > 1.5)[0]:
+        c = (zs[k] + zs[k + 1]) / 2
+        if not ((z[i] < c) & (z[j] > c)).any():
+            cuts.append(float(c))
+    return cuts, not out.any()
 
 
 def _split_film(at, run):
@@ -308,16 +368,25 @@ class Probe:
             for T, out in ((T1, M1), (T2, M2)):
                 y = x * np.where(z <= zc, np.sqrt(A.msd(T) / 3), np.sqrt(B.msd(T) / 3))[:, None]
                 out.append(((resp(zc, u, p0 + y) - f0) ** 2).sum())
-        # collective stiffness: the lower side displaced rigidly along z, x and y
-        k = []
+        self.K = self._rigid(a, p0, zc, area)
+        return zc, *(float(np.mean(v)) / area for v in (S, M1, M2))
+
+    def _rigid(self, a, p0, zc, area):
+        """Collective normal and shear stiffness (N/m^3) across the height zc: the lower side
+        displaced rigidly along z, x and y."""
+        z = p0[:, 2]; k = []
         for c in (2, 0, 1):
             u = np.zeros_like(p0); u[z <= zc, c] = DELTA
             k.append((0.5 * (self._forces(a, p0 + u) - self._forces(a, p0 - u)))[z > zc, c].sum() / DELTA / area)
-        self.K = (float(k[0]) * EVEXP2 * 1e20, float(0.5 * (k[1] + k[2])) * EVEXP2 * 1e20)
-        return zc, *(float(np.mean(v)) / area for v in (S, M1, M2))
+        return float(k[0]) * EVEXP2 * 1e20, float(0.5 * (k[1] + k[2])) * EVEXP2 * 1e20
 
-    def stiffness(self, idx):
-        """<omega^2> (rad^2/s^2) of the atoms idx: Tr(Phi_ii/m)/3N, Hutchinson estimate."""
+    def rigid(self, zc):
+        a, _ = self.crop(zc, zc, 8.0); a.calc = sp.mace("float32")
+        return self._rigid(a, a.positions.copy(), zc, np.linalg.norm(np.cross(a.cell[0], a.cell[1])))
+
+    def stiffness(self, idx, split=False):
+        """<omega^2> (rad^2/s^2) of the atoms idx: Tr(Phi_ii/m)/3N, Hutchinson estimate;
+        split: (in the plane, along c) separately."""
         z = self.at.positions[idx, 2]; mid = np.median(z)
         q = idx[np.abs(z - mid) < 6.0]
         a, per = self.crop(self.at.positions[q, 2].min(), self.at.positions[q, 2].max(), 8.0)
@@ -326,7 +395,8 @@ class Probe:
         s = np.sign(self.rng.normal(size=(sel.sum(), 3))); m = a.get_masses()[sel][:, None]
         u = np.zeros_like(p0); u[sel] = s * DELTA / np.sqrt(m)
         f = 0.5 * (self._forces(a, p0 + u) - self._forces(a, p0 - u))[sel]
-        return float(-(f * s / np.sqrt(m)).mean() / DELTA) * EVEXP2 / AMU
+        w2 = -(f * s / np.sqrt(m)).mean(0) / DELTA * EVEXP2 / AMU
+        return (float(w2[:2].mean()), float(w2[2])) if split else float(w2.mean())
 
 
 def film_solid(at, run, probe):
@@ -345,6 +415,24 @@ def film_solid(at, run, probe):
         # molecular solid: the acoustic waves run through the van der Waals network;
         # velocities of a glassy polymer (ultrasonic, PMMA) at the layer's own density
         return debye_solid(n, mu, 2690.0, 1340.0, "molecular " + label), t
+    cuts, alone = sheets(at, q)
+    if probe is not None and (cuts or alone) and not is_metallic(sy):
+        try:
+            zf = at.positions[:, 2]; zlo, zhi = zf[q].min(), zf[q].max(); ns = len(cuts) + 1
+            if not cuts:                                     # one sheet: held by its two contacts
+                below, above = zf[zf < zlo - 1.0].max(), zf[zf > zhi + 1.0].min()
+                cuts = [(below + zlo) / 2, (above + zhi) / 2]; d = zhi - zlo + 0.5 * (zlo - below + above - zhi)
+            else:
+                d = (zhi - zlo) / (ns - 1) if ns > 1 else zhi - zlo
+                e = [zlo, *cuts, zhi]; c = [zf[q][(zf[q] >= e[k] - 0.1) & (zf[q] <= e[k + 1] + 0.1)].mean() for k in range(ns)]
+                d = (c[-1] - c[0]) / (ns - 1)
+            K = np.mean([probe.rigid(x) for x in cuts[:3]], axis=0); wxy, wz = probe.stiffness(q, split=True)
+            if K[0] > 0 and wxy > 0 and wz > 0:
+                A2 = area * 1e-20
+                s = sheet_solid(nh / A2 / ns, m.sum() * AMU / A2 / ns, d * 1e-10, K[0], K[1], wz, wxy, mu, "sheets " + label)
+                log(f"{ns} sheet(s), spacing {d:.2f} A, sound along c {s.vL:.0f} / {s.vT:.0f} m/s"); return s, ns * d
+        except Exception as e:
+            log("sheet probe failed:", type(e).__name__, str(e)[:120])
     try:
         w2 = probe.stiffness(q)
     except Exception as e:
@@ -491,11 +579,13 @@ def materials_known():
 
 
 # ------------------------------------------------------------------ analysis
-def mixing(at, lb_els, zc, width=9.0):
+def mixing(at, lb_els, zc, width=9.0, zlo=-np.inf, zhi=np.inf):
     """Thickness (m) and mass variance of the intermixed zone around height zc, from the
-    concentration profile x(z) of the lower solid's own elements against the upper's."""
+    concentration profile x(z) of the lower solid's own elements against the upper's, within
+    the two layers that meet there (zlo..zhi): in a superlattice the next layers do not count."""
     lo, hi = lb_els; sy = np.array(at.get_chemical_symbols()); z = at.positions[:, 2]; m = at.get_masses()
-    A, B = np.isin(sy, list(lo - hi)), np.isin(sy, list(hi - lo))
+    here = (z > zlo - 0.3) & (z < zhi + 0.3)
+    A, B = here & np.isin(sy, list(lo - hi)), here & np.isin(sy, list(hi - lo))
     if not A.any() or not B.any():
         return None
     g = np.arange(zc - width, zc + width, 0.25); t = 0.0; num = den = 0.0
@@ -598,7 +688,7 @@ def analyse(cif_path, context, budget=None):
                     R = ElectronPhonon(block, bv)
             except Exception as e:
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
-        mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2]) if "M" not in (runs[a][0], runs[b][0]) else None
+        mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None
         contacts.append(Contact(A, B, S, S3, mx, R, K))
         info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx, K=K))
     return SL, SR, runs, solids, thick, contacts, info, probe
@@ -716,6 +806,9 @@ def _predict(cif_path, temperatures, context, last=True):
     out = []
     for T in map(float, temperatures):
         g = f(T) if T >= T_LOW else f(T_LOW) * deb(T) / deb(T_LOW)
+        if not (np.isfinite(g) and g > 0):                   # plain diffuse mismatch of the two crystals
+            log(f"non-physical conductance {g} at {T} K: mismatch of the bulk phonons instead")
+            g = Contact(SL, SR).G(max(T, T_LOW)) * (1.0 if T >= T_LOW else (T / T_LOW) ** 3)
         if not (np.isfinite(g) and g > 0):
             raise ValueError(f"non-physical conductance {g} at {T} K")
         out.append(float(g / 1e6))

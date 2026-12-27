@@ -45,6 +45,10 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   MACE self force constants (bulk/contact; e.g. ×1.36 for Si and ×1.19 for Al at Al/Si).
 * **Mixed zones.** From the concentration profile: Tamura mass-disorder scattering, and, if the coordination in the zone is
   disordered, the minimum thermal conductivity (Cahill–Watson–Pohl) over its thickness.
+* **Unbonded sheets** (graphene, h-BN between two solids). A film whose atomic sheets share no bonds is a stack held by weak
+  forces: along c a chain with the normal and shear stiffness that MACE gives between the sheets, in the plane bending and
+  sound waves scaled to the MACE mean square frequencies. With the literature elastic constants of graphite it returns its sound
+  speeds along c within 5% (unit test).
 * **Electrons.** Metal layers in contact form one block. The electron–phonon step of a metal block (Majumdar–Reddy
   √(g κ_p), g·d for films) is counted only for the share of the contact that is *not* bonded, 1 − √(S/S_metal), with
   S_metal the coupling inside the metal. **This rule is a physical hypothesis, not a derivation:** electrons that share
@@ -115,9 +119,16 @@ sign and is too small.
 Al/Si at 700 K is the tightest curve point. The probe's random seed matters there: before the collective long-wave term was added,
 three seeds gave −18.7% (the seed used here), −19.4% and −13.8%. The seed test was not repeated with the final version (−17.3%).
 
+Structure types checked only for sensible behaviour (built by us, not relaxed, two probe samples, 300 K, MW m⁻² K⁻¹; no experiment was
+fitted or matched): Si/graphene/Cu with 1, 2, 3 layers 38, 22, 18 (experiments on graphene between a metal and SiO₂ see almost no
+dependence on the number of layers, so this trend is too strong); graphite/Cu 28; Si/MoS₂/Cu 13; Si/Ge superlattice cell with 1 and 4
+periods 228 and 84; TiN/MgO cell of 16 atoms 492; SrTiO₃/Al 624; SrTiO₃/CaTiO₃ cells 1015–1090; Au/diamond pressed 0.2 Å closer ×1.5.
+
 ## 6. Limitations
 
-Harmonic crystals plus a perturbative inelastic term; no atomistic wave treatment of single interfaces (diffuse
+Harmonic crystals plus a perturbative inelastic term (crystals that are unstable without thermal motion, e.g. cubic CaTiO₃, keep only
+their stable modes, with a Debye sound velocity from their mean square frequency); MACE-OMAT-0 has almost no shear stiffness between
+van der Waals sheets; no atomistic wave treatment of single interfaces (diffuse
 scattering assumed); epitaxial semiconductor pairs tend to come out high; weakly bound contacts on H-terminated surfaces
 low; polymers described by one pair of sound velocities, and their atoms are given the thermal amplitude of that Debye solid, which
 exaggerates how much molecular bonds are modulated: with the smaller amplitudes that MACE gives for the atoms in their own bonds the

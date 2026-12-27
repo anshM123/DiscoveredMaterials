@@ -144,3 +144,36 @@ def test_any_gpu_error_falls_back_to_the_cpu(monkeypatch):
     monkeypatch.setattr(m, "_predict", fake)
     assert [m.predict("x", [300], {}) for _ in range(5)] == [[1.0]] * 5
     assert used == [("cuda", False), ("cpu", True)] * 3 + [("cpu", True)] * 2
+
+
+def _superlattice(n, reps, a=5.54):
+    from ase import Atoms
+    si, ge = (bulk(x, "diamond", a=a, cubic=True) for x in ("Si", "Ge"))
+    out, h = Atoms(cell=[a, a, 1], pbc=True), 0.0
+    for _ in range(reps):
+        for c in (si, ge):
+            b = c.repeat((1, 1, n)); b.positions[:, 2] += h; h += b.cell[2, 2]; out += b
+    out.set_cell([a, a, h]); return out, si, ge
+
+
+def test_sharp_superlattice_is_not_a_mixed_zone():
+    at, si, ge = _superlattice(1, 4); runs, _ = m.segment(at, si, ge); z = at.positions[:, 2]
+    assert [r[0] for r in runs] == ["L", "R"] * 4
+    for a, b in zip(runs[:-1], runs[1:]):
+        els = ({"Si"}, {"Ge"}) if a[0] == "L" else ({"Ge"}, {"Si"})
+        p = m.contact_planes(z, np.array(at.get_chemical_symbols()), a, b, *els)
+        assert m.mixing(at, els, p[len(p) // 2], zlo=a[1], zhi=b[2]) is None
+
+
+def test_layers_one_cell_thin_are_found():
+    from ase import Atoms
+    a = 4.22; lo, hi = (bulk(x, "rocksalt", a=a, cubic=True) for x in ("MgO", "TiN"))
+    up = hi.copy(); up.positions[:, 2] += a; at = Atoms(cell=[a, a, 2 * a], pbc=True) + lo + up
+    assert [r[0] for r in m.segment(at, lo, hi)[0]] == ["L", "R"]
+
+
+def test_sheet_stack_reproduces_graphite_sound():
+    d, n2 = 3.35e-10, 3.82e19; T = 2 * np.pi * 1e12
+    s = m.sheet_solid(n2, n2 * 12.011 * m.AMU, d, 37e9 / d, 4.5e9 / d, (20 * T) ** 2, (35 * T) ** 2, 12.011, "graphite")
+    assert abs(s.vL / 4140 - 1) < 0.05 and abs(s.vT / 1410 - 1) < 0.05      # sqrt(C33/rho), sqrt(C44/rho)
+    assert np.all(s.M >= 0) and 0.8 < s.D.sum() * m.DW / (3 * s.n) < 1.01

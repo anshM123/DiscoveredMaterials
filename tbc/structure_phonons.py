@@ -189,6 +189,12 @@ def _compute(p):
         vL, vT = sound_velocities(ph)
     except Exception:
         vL = vT = np.nan
+    if not (np.isfinite(vL) and np.isfinite(vT) and vL > 0 and vT > 0):
+        # soft crystal (e.g. a cubic perovskite, unstable without thermal motion): the Debye
+        # sound velocity that gives the stable modes of the three lowest branches their
+        # mean square frequency, w_D^2 = (5/3)<w^2>
+        lowest = np.sort(np.abs(f), axis=1)[:, :3]; w2 = np.mean((2 * np.pi * 1e12 * lowest[lowest > 1e-3]) ** 2)
+        vL = vT = float(np.sqrt(5 / 3 * w2) / (6 * np.pi ** 2 / V) ** (1 / 3))
     # exact continuum limit below the mesh resolution
     if np.isfinite(vL) and np.isfinite(vT):
         qres = max(2 * np.pi / (l * m * 1e-10) for l, m in zip(L, mesh)); wb = 3 * vT * qres
