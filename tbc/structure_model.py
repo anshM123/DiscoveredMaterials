@@ -150,6 +150,32 @@ def _envs(at, els):
     return lab, e
 
 
+def _bond_vectors(at, big=1):
+    """For every atom its element and the vectors to its bonded neighbours (n, 3)."""
+    from ase.neighborlist import natural_cutoffs, neighbor_list
+    i, D = neighbor_list("iD", at, natural_cutoffs(at, mult=1.22))
+    return at.get_chemical_symbols(), [D[i == k] for k in range(len(at))]
+
+
+def _turned(at, left, right, tol=0.6):
+    """Grain boundary: the same crystal on both sides in two orientations. Returns L / R / M
+    per atom from the directions of its bonds, or None if both crystals are oriented alike."""
+    def far(a, ref):
+        """Mean distance (A) from the bonds of each atom to those of the best site of ref."""
+        out = []
+        for s, d in zip(*a):
+            if not len(d):
+                out.append(9.0); continue
+            v = [np.linalg.norm(d[:, None] - e[None], axis=2).min(1).mean() for t, e in zip(*ref) if t == s and len(e)]
+            out.append(min(v) if v else 9.0)
+        return np.array(out)
+    l, r = _bond_vectors(left), _bond_vectors(right)
+    if np.mean(far(r, l) > 0.3) < 0.5:
+        return None
+    a = _bond_vectors(at); dl, dr = far(a, l), far(a, r)
+    return np.where(np.minimum(dl, dr) > tol, "M", np.where(dl <= dr, "L", "R"))
+
+
 def segment(at, left, right):
     """Layers of the interface file (see _segment). If one of two different crystals is not
     found, no atom has the full surroundings of its crystal (layers one or two planes thin):
@@ -183,7 +209,9 @@ def _segment(at, left, right, by_element=False):
     same = left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True)
     lb = np.where(np.minimum(dL, dR) > 0.45, "M", np.where(dL <= dR, "L", "R"))
     if same:
-        lb = np.where(np.minimum(dL, dR) > 0.45, "M", "L")
+        lb = np.where(np.minimum(dL, dR) > 0.45, "M", "L"); tw = _turned(at, left, right)
+        if tw is not None:
+            lb = np.where(lb == "M", "M", np.where(tw == "M", np.where(z < np.median(z), "L", "R") if not at.info.get("periodic") else "L", tw))
     if by_element:                                           # shared elements follow the plane below
         sy = np.array(at.get_chemical_symbols()); a_, b_ = set(left.get_chemical_symbols()), set(right.get_chemical_symbols())
         o = np.isin(sy, list(a_ - b_)), np.isin(sy, list(b_ - a_)); k = np.nonzero(o[0] | o[1])[0]
@@ -502,10 +530,12 @@ class Contact:
     S3: its thermal modulation at T1 and T2; mix: disordered zone; K: collective normal and
     shear stiffness (N/m^3)."""
 
-    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None):
+    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None, flux=None):
         self.s1, self.s2, self.S, self.S3, self.mix, self.Reph, self.K = s1, s2, S, S3, mix, Reph, K
         M1, M2 = s1.M, s2.M
         Mel = np.divide(M1 * M2, M1 + M2, out=np.zeros_like(W), where=(M1 + M2) > 0)
+        if flux is not None:                                 # coherent boundary: k_par conserved
+            Mel = np.maximum(Mel, flux)
         if GOLDEN and S is not None:
             # transmission t/(1+t) of the mismatch flux; t: bonds acting independently (golden
             # rule) plus all bonds acting together on a long wave, (K / w z)^2 with
@@ -641,6 +671,32 @@ def superlattice_flux(cif_path, context):
         log("superlattice phonons unavailable:", type(e).__name__, str(e)[:120]); return None
 
 
+def grain_flux(context):
+    """Flux through a coherent boundary between two orientations of one crystal (a twin): the
+    diffuse limit would halve the heat flow even where the lattice hardly notices it."""
+    try:
+        d1, d2 = sp.with_fc(context["left_cif"]), sp.with_fc(context["right_cif"])
+        if d1 is None or d2 is None or not sp.same_plane(d1["cell"], d2["cell"]):
+            return None
+        return sp.specular_flux(d1, d2)
+    except Exception as e:
+        log("coherent boundary flux unavailable:", type(e).__name__, str(e)[:120]); return None
+
+
+def alloying(at, pure):
+    """Foreign atoms dissolved in one crystal: (thickness in m, mass variance), else None."""
+    sy = np.array(at.get_chemical_symbols()); own = np.isin(sy, list(set(pure.get_chemical_symbols())))
+    if own.all():
+        return None
+    z = at.positions[:, 2]; m = at.get_masses(); f = z[~own]
+    t = at.cell[2, 2] if at.info.get("periodic") else np.ptp(f) + 2.0
+    q = np.ones(len(at), bool) if at.info.get("periodic") else (z > f.min() - 1) & (z < f.max() + 1)
+    # variance among the atoms that share a site: the foreign atoms and the element they replace
+    host = Counter(pure.get_chemical_symbols()); n = {e: (sy[q] == e).sum() / q.sum() for e in host}
+    short = max(host, key=lambda e: host[e] / len(pure) - n[e]); mm = m[q & (~own | (sy == short))]; x = len(mm) / q.sum()
+    return t * 1e-10, float(x * mm.var() / m[q].mean() ** 2)
+
+
 def analyse(cif_path, context, budget=None):
     from gc05 import read
     at = read(cif_path); at.info["periodic"] = bool(context.get("periodic_along_c"))
@@ -665,7 +721,16 @@ def analyse(cif_path, context, budget=None):
     pairs = [(k, k + 1) for k in range(len(runs) - 1)]
     pure = dict(L=set(left.get_chemical_symbols()), R=set(right.get_chemical_symbols()))
     els = [pure[r[0]] if r[0] in pure else set(np.array(at.get_chemical_symbols())[r[3]]) for r in runs]
-    contacts, info = [], []
+    contacts, info = [], []; flux = None
+    alike = left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True)
+    if alike and {"L", "R"} <= {r[0] for r in runs} and not (SL.metal or SR.metal):
+        flux = grain_flux(context)
+    if alike and not pairs and not SL.metal:                 # one crystal: ballistic, or an alloy
+        g = alloying(at, left)
+        if g is not None:
+            contacts.append(Contact(SL, SR, mix=(*g, False), flux=0.5 * (SL.M + SR.M))); info.append(dict(r=1.0, S=None, mix=g))
+            runs, solids, thick = [runs[0]] * 2, [SL, SR], thick * 2
+            return SL, SR, runs, solids, thick, contacts, info, probe
     z = at.positions[:, 2]
     for a, b in pairs:
         planes = contact_planes(z, np.array(at.get_chemical_symbols()), runs[a], runs[b], els[a], els[b])
@@ -689,7 +754,7 @@ def analyse(cif_path, context, budget=None):
             except Exception as e:
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None
-        contacts.append(Contact(A, B, S, S3, mx, R, K))
+        contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} else None))
         info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx, K=K))
     return SL, SR, runs, solids, thick, contacts, info, probe
 

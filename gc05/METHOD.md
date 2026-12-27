@@ -49,6 +49,10 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   forces: along c a chain with the normal and shear stiffness that MACE gives between the sheets, in the plane bending and
   sound waves scaled to the MACE mean square frequencies. With the literature elastic constants of graphite it returns its sound
   speeds along c within 5% (unit test).
+* **Grain boundaries and alloys.** If both crystal files hold the same crystal in two orientations, atoms are assigned to a side by
+  the directions of their bonds, and the boundary is a contact like any other (diffuse limit; for a boundary coherent in the
+  plane, e.g. a twin, the flux with k_∥ conserved if larger). Foreign atoms dissolved in a cell with no interface scatter by
+  their mass (Tamura's rate); strain and bond disorder of the alloy are left out.
 * **Electrons.** Metal layers in contact form one block. The electron–phonon step of a metal block (Majumdar–Reddy
   √(g κ_p), g·d for films) is counted only for the share of the contact that is *not* bonded, 1 − √(S/S_metal), with
   S_metal the coupling inside the metal. **This rule is a physical hypothesis, not a derivation:** electrons that share
@@ -122,7 +126,9 @@ three seeds gave −18.7% (the seed used here), −19.4% and −13.8%. The seed 
 Structure types checked only for sensible behaviour (built by us, not relaxed, two probe samples, 300 K, MW m⁻² K⁻¹; no experiment was
 fitted or matched): Si/graphene/Cu with 1, 2, 3 layers 38, 22, 18 (experiments on graphene between a metal and SiO₂ see almost no
 dependence on the number of layers, so this trend is too strong); graphite/Cu 28; Si/MoS₂/Cu 13; Si/Ge superlattice cell with 1 and 4
-periods 228 and 84; TiN/MgO cell of 16 atoms 492; SrTiO₃/Al 624; SrTiO₃/CaTiO₃ cells 1015–1090; Au/diamond pressed 0.2 Å closer ×1.5.
+periods 228 and 84; TiN/MgO cell of 16 atoms 492; SrTiO₃/Al 624; SrTiO₃/CaTiO₃ cells 1015–1090; Au/diamond pressed 0.2 Å closer ×1.5. Silicon: perfect
+978, Σ3 twin 784, Σ5 twist boundary 436, 5% Ge 413. Al/Si with 10% and 30% of the contact atoms removed: 385 → 377 and 355; Cu/diamond
+with 30% removed: 78 → 40.
 
 ## 6. Limitations
 

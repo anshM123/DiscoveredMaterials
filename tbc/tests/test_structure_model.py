@@ -177,3 +177,29 @@ def test_sheet_stack_reproduces_graphite_sound():
     s = m.sheet_solid(n2, n2 * 12.011 * m.AMU, d, 37e9 / d, 4.5e9 / d, (20 * T) ** 2, (35 * T) ** 2, 12.011, "graphite")
     assert abs(s.vL / 4140 - 1) < 0.05 and abs(s.vT / 1410 - 1) < 0.05      # sqrt(C33/rho), sqrt(C44/rho)
     assert np.all(s.M >= 0) and 0.8 < s.D.sum() * m.DW / (3 * s.n) < 1.01
+
+
+def _turned_silicon(gap=1.9):
+    """Silicon (100) twist boundary: two crystals turned by +-26.6 degrees."""
+    from ase.build import make_supercell
+    def turn(s):
+        b = make_supercell(bulk("Si", "diamond", a=5.431, cubic=True), [[2, s, 0], [-s, 2, 0], [0, 0, 1]])
+        f = b.get_scaled_positions(); b.set_cell(np.diag(b.cell.lengths())); b.set_scaled_positions(f); b.wrap(); return b
+    l, r = turn(1), turn(-1); a, b = l.repeat((1, 1, 3)), r.repeat((1, 1, 3))
+    b.positions[:, 2] += a.positions[:, 2].max() + gap - b.positions[:, 2].min()
+    at = a + b; at.set_cell([*l.cell.lengths()[:2], at.positions[:, 2].max() + 20]); return at, l, r
+
+
+def test_grain_boundary_is_an_interface():
+    at, l, r = _turned_silicon(); runs, _ = m.segment(at, l, r)
+    assert [x[0] for x in runs] == ["L", "R"] and abs(runs[0][2] - 16) < 2.5
+
+
+def test_perfect_crystal_has_no_interface_and_alloy_scatters():
+    si = bulk("Si", "diamond", a=5.431, cubic=True); at = si.repeat((2, 2, 4)); at.info["periodic"] = True
+    assert [x[0] for x in m.segment(at, si, si)[0]] == ["L"] and m.alloying(at, si) is None
+    s = at.get_chemical_symbols(); k = np.random.default_rng(0).choice(len(s), 13, replace=False)
+    for i in k:
+        s[i] = "Ge"
+    at.set_chemical_symbols(s); t, g = m.alloying(at, si); x = 13 / len(s); d = 72.63 - 28.085
+    assert abs(g / (x * (1 - x) * (d / (28.085 + x * d)) ** 2) - 1) < 1e-3 and abs(t * 1e10 - 21.7) < 0.1
