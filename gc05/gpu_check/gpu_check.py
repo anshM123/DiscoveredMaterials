@@ -6,7 +6,7 @@ Runs five of our own interface structures (471 to 1580 atoms) through the same p
 submission, with nothing falling back silently, and compares with answers computed on a CPU.
 Writes gpu_check_result.txt next to this file. `--write-reference` (CPU) renews the answers.
 """
-import json, os, platform, sys, time, traceback, warnings
+import json, os, platform, subprocess, sys, time, traceback, warnings
 
 warnings.filterwarnings("ignore")
 HERE = os.path.dirname(os.path.abspath(__file__)); TBC = os.path.join(HERE, "..", "..", "tbc"); sys.path.insert(0, TBC)
@@ -60,4 +60,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not sys.flags.utf8_mode:                              # Windows: read our data files as UTF-8
+        sys.exit(subprocess.run([sys.executable, "-X", "utf8", os.path.abspath(__file__)] + sys.argv[1:]).returncode)
     sys.exit(main())

@@ -1,0 +1,10 @@
+# Windows/Linux packages for gpu_check.py; install with: uv pip install --torch-backend=auto -r gc05/gpu_check/requirements.txt
+torch==2.15.0
+numpy==2.5.4
+scipy==1.18.1
+matplotlib==3.11.2
+ase==3.29.0
+phonopy==4.10.0
+spglib==2.8.0
+mace-torch==0.3.17
+e3nn==0.4.4
