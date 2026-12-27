@@ -15,8 +15,11 @@ SP = os.path.join(os.path.dirname(HERE), "data", "structure_phonons")
 
 
 def solid(formula):
-    f = sorted(glob.glob(os.path.join(SP, formula + "_*.npz")))[0]
-    return m.Solid(dict(np.load(f)), formula)
+    for f in sorted(glob.glob(os.path.join(SP, formula + "_*.npz"))):
+        d = dict(np.load(f))
+        if "Mac" in d:
+            return m.Solid(d, formula)
+    pytest.skip("no cached phonons of " + formula)
 
 
 def test_no_fitted_constants_used():
@@ -74,3 +77,18 @@ def test_mixing_detected_only_when_mixed():
     q = np.nonzero(np.abs(z - 16) < 6)[0]; y[q] = np.random.default_rng(0).permutation(y[q]); a.set_chemical_symbols(list(y))
     t, gam, _ = m.mixing(a, ({"Si"}, {"Ge"}), 16.0)
     assert 3e-10 < t < 2e-9 and gam > 0.05
+
+
+def test_series_form_is_the_random_phase_average_of_coupled_chains():
+    """<t/(1+t/4)^2> (exact transmission of two coupled chains, 1 beyond t = 4) over
+    exponentially distributed couplings equals the series form t/(1+t) within 0.02."""
+    y = (np.arange(6000) + 0.5) / 200
+    for t in (0.05, 0.3, 1.0, 3.0, 10.0, 50.0):
+        x = t * y; f = np.where(x >= 4, 1.0, x / (1 + x / 4) ** 2)
+        assert abs((np.exp(-y) * f).sum() / np.exp(-y).sum() - t / (1 + t)) < 0.02
+
+
+def test_optical_modes_cost_quanta():
+    si = solid("Si2")
+    r = [si.G_reach(300, 6e13, lam) for lam in (0.0, 0.3, 1.0)]
+    assert r[0] < r[1] < r[2] and r[2] == pytest.approx(si.G_rad(300), rel=0.03)

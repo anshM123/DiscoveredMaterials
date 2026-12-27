@@ -61,6 +61,7 @@ class Solid:
     def __init__(self, d, name):
         self.name = name
         self.M, self.D = np.asarray(d["M"], float), np.asarray(d["D"], float)
+        self.Mac = np.asarray(d["Mac"], float) if "Mac" in d else self.M
         self.n, self.rho, self.m = float(d["n"]), float(d["rho"]), float(d["m_avg"])
         self.msdT = np.asarray(d["msd"], float); self.Smin = float(d.get("Smin", np.nan))
         self.kD = (6 * np.pi ** 2 * self.n) ** (1 / 3) * 1e-10      # 1/A
@@ -76,6 +77,18 @@ class Solid:
 
     def G_rad(self, T):
         return float(np.sum(HBAR * W * dfdT(W, T) * self.M) * DW)
+
+    @property
+    def w_max(self):
+        c = np.cumsum(self.D); return W[np.searchsorted(c, 0.999 * c[-1])]
+
+    def G_reach(self, T, w_soft, lam):
+        """Radiation limit of the channels that energy-exchanging transfer can reach from
+        vibrations below w_soft: acoustic branches in full; an optical mode that needs n
+        quanta of the soft side, n = ceil(w / w_soft), with weight lam^(n-1), each further
+        quantum costing one factor of the measured modulation lam = S_mod / S."""
+        opt = np.clip(self.M - self.Mac, 0, None) * lam ** (np.maximum(1, np.ceil(W / w_soft)) - 1)
+        return float(np.sum(HBAR * W * dfdT(W, T) * (self.Mac + opt)) * DW)
 
     def msd(self, T):
         return float(np.interp(T, T_GRID, self.msdT))
@@ -247,6 +260,27 @@ class Probe:
         e = r.normal(size=(n, 3)); ph = r.random(n) * 2 * np.pi
         return np.sqrt(2.0 / n) * np.cos(p @ q.T + ph) @ e
 
+    def _amplitude(self, a, p0, zc):
+        """Thermal amplitude of each atom relative to the interior of its own layer:
+        sqrt(k_inside / k) with k the mean self force constant of the atoms of its element
+        at its height. Atoms at a contact are held less firmly and move more."""
+        z = p0[:, 2]; Z = a.numbers; D = np.zeros(len(a))
+        for _ in range(NS):
+            s = self.rng.choice([-1.0, 1.0], size=p0.shape)
+            f = 0.5 * (self._forces(a, p0 + DELTA * s) - self._forces(a, p0 - DELTA * s)); D -= (f * s).mean(1) / DELTA / NS
+        amp = np.ones(len(a)); d = z - zc
+        for side in (d <= 0, d > 0):
+            for e in set(Z[side]):
+                q = side & (Z == e); ref = q & (np.abs(d) > 3.5) & (np.abs(d) < 6.0)
+                if ref.sum() < 6:
+                    continue
+                k0 = D[ref].mean()
+                for i in np.nonzero(q & (np.abs(d) < 3.5))[0]:
+                    k = D[q & (np.abs(z - z[i]) < 0.8)].mean()
+                    if k0 > 0 and k > 0:
+                        amp[i] = np.clip(np.sqrt(k0 / k), 0.7, 1.5)
+        return amp
+
     def contact(self, planes, A, B):
         """Coupling across the weakest of the candidate cuts, sum_{i below, j above}
         |Phi_ij|^2 per area (eV^2/A^6): S for the supplied structure, and its modulation
@@ -266,13 +300,14 @@ class Probe:
         zc = planes[0]
         if len(planes) > 1:
             first = [(resp(q, kick(q), p0) ** 2).sum() for q in planes]; zc = planes[int(np.argmin(first))]
+        amp = self._amplitude(a, p0, zc)
         S, M1, M2 = [], [], []
         for _ in range(NS):
             if S and self.budget and time.time() - self.t0 > self.budget:
                 break                                        # slow hardware: fewer samples
             u = kick(zc); f0 = resp(zc, u, p0); S.append((f0 ** 2).sum())
             # one thermal field, continuous across the contact, with each side's amplitude
-            x = self._thermal(p0, 0.5 * (A.kD + B.kD)) * (np.abs(z - zc) < 2 * RC)[:, None]
+            x = self._thermal(p0, 0.5 * (A.kD + B.kD)) * (amp * (np.abs(z - zc) < 2 * RC))[:, None]
             for T, out in ((T1, M1), (T2, M2)):
                 y = x * np.where(z <= zc, np.sqrt(A.msd(T) / 3), np.sqrt(B.msd(T) / 3))[:, None]
                 out.append(((resp(zc, u, p0 + y) - f0) ** 2).sum())
@@ -397,13 +432,14 @@ class Contact:
         el = float(np.sum(HBAR * W * dfdT(W, T) * self.Mel) * DW)
         if not INELASTIC or self.S3 is None:
             return el, el, 0.0
-        g1, g2 = self.s1.G_rad(T), self.s2.G_rad(T); lim = max(g1 * g2 / (g1 + g2), el)
         m = lambda t: self.s1.msd(t) + self.s2.msd(t)
         s1, s2 = self.S3
         p = np.clip(np.log(max(s2, 1e-12) / max(s1, 1e-12)) / np.log(m(T2) / m(T1)), 1.0, 2.0)
         # one- to two-phonon exchange; the expansion in displacements is valid only while the
         # modulation stays below the coupling itself
         s3 = min(s1 * (m(T) / m(T1)) ** p, self.S)
+        ws = min(self.s1.w_max, self.s2.w_max)
+        g1, g2 = (x.G_reach(T, ws, s3 / self.S) for x in (self.s1, self.s2)); lim = max(g1 * g2 / (g1 + g2), el)
         q = inelastic_flux(self.s1, self.s2, s3, T)
         # a crossing exchanges energy with odds q : g against elastic passage through the same
         # bonds; where the bonds are the bottleneck the extra channel simply adds q

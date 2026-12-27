@@ -72,7 +72,7 @@ def _find(form, fp, tol=4e-3):
     import glob
     for f in sorted(glob.glob(os.path.join(CACHE, form + "_*.npz"))):
         with np.load(f) as d:
-            if d["fp"].shape == fp.shape and np.all(np.abs(d["fp"] - fp) <= tol * np.maximum(1.0, np.abs(fp))):
+            if "Mac" in d.files and d["fp"].shape == fp.shape and np.all(np.abs(d["fp"] - fp) <= tol * np.maximum(1.0, np.abs(fp))):
                 return f
     return None
 
@@ -182,6 +182,8 @@ def _compute(p):
     idx = np.clip((w / DW).astype(int), 0, NW - 1); ok = (f > 1e-3).ravel()
     M = np.bincount(idx.ravel()[ok], weights=np.abs(gv[:, :, 2]).ravel()[ok], minlength=NW) / (2 * V * nq * DW)
     D = np.bincount(idx.ravel()[ok], minlength=NW) / (V * nq * DW)
+    ac = ok.reshape(f.shape) & (np.argsort(np.argsort(f, axis=1), axis=1) < 3)        # three lowest branches
+    Mac = np.bincount(idx[ac], weights=np.abs(gv[:, :, 2])[ac], minlength=NW) / (2 * V * nq * DW)
     mass = float(p.get_masses().sum()) * AMU
     try:
         vL, vT = sound_velocities(ph)
@@ -193,13 +195,14 @@ def _compute(p):
         low = W < wb
         M = np.where(low, W ** 2 / (8 * np.pi ** 2) * (1 / vL ** 2 + 2 / vT ** 2), M)
         D = np.where(low, W ** 2 / (2 * np.pi ** 2) * (1 / vL ** 3 + 2 / vT ** 3), D)
+        Mac = np.where(low, M, Mac)
     # <u^2>(T) from the spectrum (mass-averaged harmonic average, 3 directions)
     hbar, kB = 1.054571817e-34, 1.380649e-23
     m_avg = mass / nat; g = D * V / nat                      # modes per atom per w
     coth = 1 / np.tanh(np.clip(hbar * W[None] / (2 * kB * T_GRID[:, None]), 1e-9, 300))
     msd = (hbar / (2 * m_avg) * g[None] / W[None] * coth).sum(1) * DW * 1e20
     Smin, Smean = cut_coupling(ph, p)
-    return dict(fc=ph.force_constants.astype(np.float32), sc=sc, cell=p.cell.array, pos=p.get_scaled_positions(), Z=p.numbers, M=M, D=D, Smin=Smin, Smean=Smean, V=V, nat=nat, n=nat / V, rho=mass / V, m_avg=m_avg / AMU, vL=vL, vT=vT, T=T_GRID, msd=msd,
+    return dict(Mac=Mac, fc=ph.force_constants.astype(np.float32), sc=sc, cell=p.cell.array, pos=p.get_scaled_positions(), Z=p.numbers, M=M, D=D, Smin=Smin, Smean=Smean, V=V, nat=nat, n=nat / V, rho=mass / V, m_avg=m_avg / AMU, vL=vL, vT=vT, T=T_GRID, msd=msd,
                 imag=float((f < -0.1).mean()), f_max=float(f.max()))
 
 
@@ -269,3 +272,78 @@ def specular_flux(d1, d2, mid=None):
         return (_tz(d1, V1, d2, V2) * np.minimum(M1, M2)).mean(0)
     M3, V3 = channels(mid, pl)
     return (_tz(d1, V1, mid, V3) * _tz(mid, V3, d2, V2) * np.minimum(np.minimum(M1, M2), M3)).mean(0)
+
+
+# ------------------------------------------------------------------ surface vibrations
+def surface_ratio(d, depth=15.0, nk=14, rc=6.5, sigma=0.35):
+    """Local density of states of the outermost atoms of the crystal cut normal to c,
+    relative to the bulk (per degree of freedom, on the grid W). A slab is built from the
+    crystal's own force constants, bonds across the cuts removed and the self terms
+    restored by translational invariance; mean of its two surfaces, cut where the coupling
+    is weakest. Smoothed with sigma (THz)."""
+    cell, pos, sc = np.asarray(d["cell"], float), np.asarray(d["pos"], float), np.asarray(d["sc"], int)
+    fc = np.asarray(d["fc"], float); n = len(pos); cart = pos @ cell
+    from ase.data import atomic_masses
+    mass = atomic_masses[np.asarray(d["Z"])]
+    from phonopy import Phonopy
+    from phonopy.structure.atoms import PhonopyAtoms
+    ph = Phonopy(PhonopyAtoms(numbers=d["Z"], cell=cell, scaled_positions=pos), supercell_matrix=np.diag(sc), primitive_matrix=np.eye(3), symprec=1e-3)
+    S = ph.supercell; sp_, sC = S.positions, S.cell; inv = np.linalg.inv(sC); p2s = list(ph.primitive.p2s_map); s2u = np.asarray(S.s2u_map); u2p = {a: k for k, a in enumerate(p2s)}
+    ic = np.linalg.inv(cell); rows = []                       # (i, j, lattice vector, Phi)
+    sh = np.array(np.meshgrid(*[[-1, 0, 1]] * 3)).reshape(3, -1).T @ sC
+    for i, a in enumerate(p2s):
+        F = fc[i] if fc.shape[0] == n else fc[a]
+        dv = sp_ - sp_[a]; f = dv @ inv; dv = (f - np.round(f)) @ sC
+        for b in range(len(sp_)):
+            v = dv[b] + sh; r = np.linalg.norm(v, axis=1); r0 = r.min()
+            if r0 > rc or r0 < 0.1:
+                continue
+            j = u2p[s2u[b]]; im = v[r < r0 + 1e-3]
+            for w in im:
+                R = np.round((w - cart[j] + cart[i]) @ ic).astype(int); rows.append((i, j, *R, *(F[b] / len(im)).ravel()))
+    rows = np.array(rows); pl = plane_vectors(cell)
+    # atoms of the slab: lattice points folded into the in-plane cell, z in (0, depth]
+    r = np.arange(-14, 15); I = np.array(np.meshgrid(r, r, r)).reshape(3, -1).T; T = I @ cell; ip = np.linalg.inv(pl)
+    A = []
+    for i in range(n):
+        x = T + cart[i]; g = x[:, :2] @ ip; q = np.all((g > -1e-4) & (g < 1 - 1e-4), axis=1) & (x[:, 2] > -1e-3) & (x[:, 2] <= depth + 8)
+        for t, y in zip(I[q], x[q]):
+            A.append((y[2], i, *t))
+    A = np.array(sorted(A)); z = A[:, 0]
+    # weakest cuts near both ends: largest gaps within one period
+    def cut(lo, hi):
+        zz = np.unique(np.round(z[(z >= lo) & (z <= hi)], 2)); g = np.diff(zz); k = int(np.argmax(g)); return zz[k] + g[k] / 2
+    h = abs(np.linalg.det(cell)) / abs(np.linalg.det(pl)); w = max(h * 1.05, 2.8)
+    c0, c1 = cut(0, min(w + 1, 7)), cut(depth, depth + 7.5); A = A[(z > c0) & (z < c1)]; z = A[:, 0]; N = len(A)
+    if N < 3 or N > 160:
+        return None
+    key = {}
+    for a, (_, i, *t) in enumerate(A):
+        x = np.array(t, float) @ cell + cart[int(i)]; key[a] = x
+    X = np.array([key[a] for a in range(N)]); ty = A[:, 1].astype(int); m3 = np.repeat(mass[ty], 3)
+    B = 2 * np.pi * np.linalg.inv(pl).T; fr = (np.arange(nk) + 0.5) / nk; ks = np.array([[u, v] for u in fr for v in fr[: nk // 2]]) @ B
+    pairs = []; self_ = np.zeros((N, 3, 3))
+    by = [rows[rows[:, 0] == i] for i in range(n)]
+    for a in range(N):
+        rr = by[ty[a]]; tgt = X[a] - cart[ty[a]] + (rr[:, 2:5] @ cell) + cart[rr[:, 1].astype(int)]
+        for y, j, P in zip(tgt, rr[:, 1].astype(int), rr[:, 5:].reshape(-1, 3, 3)):
+            c = np.nonzero((ty == j) & (np.abs(z - (y[2])) < 0.05))[0]
+            for b in c:
+                L = (y[:2] - X[b, :2]) @ ip
+                if np.all(np.abs(L - np.round(L)) < 0.03):
+                    pairs.append((a, b, *(np.round(L) @ pl), P)); self_[a] -= P; break
+    top = np.zeros(N, bool); zt, zb = z.max(), z.min(); top[(z > zt - 0.6) | (z < zb + 0.6)] = True
+    edges = np.concatenate([[W[0] - DW / 2], W + DW / 2]); g = np.zeros(NW)
+    pa = np.array([p[0] for p in pairs]); pb = np.array([p[1] for p in pairs]); pR = np.array([p[2:4] for p in pairs], float); pP = np.array([p[4] for p in pairs])
+    for k in ks:
+        D = np.zeros((N, N, 3, 3), complex); np.add.at(D, (pa, pb), pP * np.exp(1j * pR @ k)[:, None, None])
+        D[np.arange(N), np.arange(N)] += self_; D = D.transpose(0, 2, 1, 3).reshape(3 * N, 3 * N); D = D / np.sqrt(np.outer(m3, m3)); D = 0.5 * (D + D.conj().T)
+        e, v = np.linalg.eigh(D); om = np.sqrt(np.clip(e, 0, None) * 1.602176634e-19 / 1e-20 / AMU)
+        wt = (np.abs(v.reshape(N, 3, -1)) ** 2).sum(1)[top].sum(0) / (3 * top.sum()); g += np.histogram(om, edges, weights=wt)[0]
+    g /= len(ks) * DW
+    s = sigma * 2 * np.pi * 1e12 / DW; kx = np.arange(-int(4 * s), int(4 * s) + 1); ker = np.exp(-0.5 * (kx / s) ** 2); ker /= ker.sum()
+    sm = lambda y: np.convolve(y, ker, "same"); b = np.asarray(d["D"], float) / (3 * float(d["n"]))
+    gs, bs = sm(g), sm(b); ratio = np.divide(gs, bs, out=np.zeros(NW), where=bs > 1e-3 * bs.max())
+    # long wavelengths (below the slab's and grid's resolution): the exact free-surface factor 2
+    lo = W < 2 * np.pi * 1.5e12; ratio = np.where(lo, 2.0, ratio)
+    return np.clip(ratio, 0.0, 6.0)
