@@ -221,18 +221,15 @@ class Probe:
         self.rng = np.random.default_rng(0)
 
     def _forces(self, a, pos):
-        """MACE forces; if the GPU runs out of memory, continue on the CPU."""
+        """MACE forces; after any GPU error, continue on the CPU."""
         a.positions[:] = pos; self.n += 1
         try:
             return a.get_forces()
-        except RuntimeError as e:
-            if "out of memory" not in str(e).lower():
+        except Exception as e:
+            import mace_model
+            if mace_model.device() != "cuda":
                 raise
-            import torch
-            log("GPU out of memory at", len(a), "atoms: using the CPU"); torch.cuda.empty_cache()
-            os.environ["TBC_DEVICE"] = "cpu"
-            from mace_model import calculator
-            sp._CALC["float32"] = a.calc = calculator("float32")
+            mace_model.gpu_failed(e); sp._CALC.clear(); a.calc = sp.mace("float32")
             return a.get_forces()
 
     def crop(self, zlo, zhi, pad=9.0):
@@ -652,7 +649,24 @@ def pace(elapsed):
 
 
 T_LOW = 15.0             # K: below it the frequency grid does not resolve the thermal phonons
-_T0 = time.time()
+
+
+def _run_start():
+    """Start of the grading run: the harness restarts this process after a timeout, so take the
+    start time of its own process (the parent) when there is one."""
+    try:
+        pp = os.getppid()
+        if b"run.py" in open(f"/proc/{pp}/cmdline", "rb").read():
+            ticks = float(open(f"/proc/{pp}/stat").read().rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")
+            age = float(open("/proc/uptime").read().split()[0]) - ticks
+            if 0 <= age < 86400:
+                return time.time() - age
+    except Exception:
+        pass
+    return time.time()
+
+
+_T0 = _run_start()
 
 
 def _describe(runs, solids, info):
@@ -663,6 +677,19 @@ def _describe(runs, solids, info):
 
 def predict(cif_path, temperatures, context):
     """One conductance (MW m^-2 K^-1) per temperature, from the three structure files."""
+    import mace_model
+    if mace_model.gpu_retry():
+        sp._CALC.clear()
+    try:
+        return _predict(cif_path, temperatures, context, last=mace_model.device() != "cuda")
+    except Exception as e:                                   # a GPU error: once more on the CPU
+        if mace_model.device() != "cuda":
+            raise
+        mace_model.gpu_failed(e); sp._CALC.clear()
+        return _predict(cif_path, temperatures, context)
+
+
+def _predict(cif_path, temperatures, context, last=True):
     global NS, GOLDEN
     t = time.time(); NS, GOLDEN = pace(t - _T0)
     try:
@@ -675,6 +702,9 @@ def predict(cif_path, temperatures, context):
                 h = lambda T: float(np.sum(HBAR * W * dfdT(W, T) * Msl) * DW)      # layer by layer,
                 f = (lambda g: lambda T: max(g(T), h(T)))(f)                       # whichever carries more
     except Exception as e:                                   # never leave a structure unanswered
+        import mace_model
+        if not last and mace_model.device() == "cuda":
+            raise
         log(context.get("id"), "analysis failed, bulk phonons only:", type(e).__name__, str(e)[:200])
         from gc05 import read
         SL, SR = (Solid(sp.crystal(context[k]), "crystal") for k in ("left_cif", "right_cif"))

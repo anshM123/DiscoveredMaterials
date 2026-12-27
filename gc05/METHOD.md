@@ -30,6 +30,11 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
 * **Why these two limits add in series.** Two coupled chains transmit t/(1+t/4)² (t the golden-rule transmission, full
   transmission from t = 4). A diffuse contact sums many atomic contributions with random phases, so t is exponentially
   distributed; the average of the exact expression equals t/(1+t) within 0.02 (a unit test checks this).
+* **Long waves.** The golden rule treats every bond as independent, which is wrong for a wave much longer than the bond spacing:
+  it pushes all bonds together. MACE measures this collective stiffness K (N/m³, normal and shear) by displacing the whole lower
+  side rigidly. Its transmission term (K/ωz)², z = Z₁Z₂/(Z₁+Z₂) with the acoustic impedances Z, is added to the golden-rule term;
+  alone it gives the known spring-layer result 1/(1+(ωz/K)²). Without it, weak contacts lost their mismatch limit
+  at low temperature (H-terminated diamond ten times too low at 5 K).
 * **Inelastic.** The modulated coupling S_mod lets a quantum ω leave one side as ω′ on the other. Its golden-rule
   conductance q competes with the elastic passage g through the same bonds: a share P = q/(q+g+G_lim) of the transfer
   is not frequency-conserving and has the limit G_lim = G₁G₂/(G₁+G₂). G_i counts the channels that can be reached:
@@ -64,10 +69,11 @@ used.
 ## 4. How the model was chosen (please read)
 
 The equations contain no fitted number, but the *form* of the model was selected while looking at data. Tried and dropped:
-a spring-type bond factor, a Debye–Waller inelastic share, a universal electron–phonon resistance, k_∥-conserving transport
+a spring-type bond factor, a Debye–Waller inelastic share, constraint-counted or Einstein-type vibrations for molecular layers, a universal electron–phonon resistance, k_∥-conserving transport
 for single interfaces, bulk instead of surface spectral functions, and three other definitions of G_lim. The four public tests
 and the published Al/sapphire and Au/diamond values were in view during this selection, so agreement with them is not a
-blind validation. The other metals on diamond, silicon and sapphire below were not used to choose anything.
+blind validation. The long-wave term was added for its physical limit (low temperature, weak contacts); its effect on all data below was
+known when we adopted it. The other metals on diamond, silicon and sapphire below were not used to choose anything.
 
 Replacing the chain formula for the outermost atoms by surface vibrations computed from each crystal's own force constants
 (`structure_phonons.surface_ratio`) changes the conductances by 2–15%.
@@ -87,20 +93,20 @@ Published values at 300 K, structures built by us and relaxed with MACE (MW m⁻
 
 | Interface | Published | This model | Full-dispersion DMM, same phonons |
 | --- | --- | --- | --- |
-| Al/sapphire(0001), 100 / 210 / 300 / 480 K (seen) | 178 / 308 / 345 / 358 | 190 / 327 / 369 / 423 | 350 at 300 K |
-| Au/diamond (seen) | 40–76 | 60 | 26 |
-| Pt/diamond | 145 | 120 | 46 |
+| Al/sapphire(0001), 100 / 210 / 300 / 480 K (seen) | 178 / 308 / 345 / 358 | 191 / 329 / 371 / 424 | 350 at 300 K |
+| Au/diamond (seen) | 40–76 | 62 | 26 |
+| Pt/diamond | 145 | 124 | 46 |
 | Pb/diamond | 30 | 20 | 6 |
-| Al/diamond, clean / O- / H-terminated | up to ~230 / 180–230 / 23–54 | 282 / 249 / 11 | 148 / 148 / 148 |
-| Au/Si, clean contact | – | 177 | 158 |
-| Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 29 | 37 |
-| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 68 / 144 / 184 | 151 at 300 K |
-| Pt/Si, clean contact | 80–150 | 273 | 228 |
-| Al/Si with 1 nm Ta, clean contact | 70 (250 without) | 231 (377 without) | 219 |
-| CoSi₂/Si(100) | ~480 | 397 | 444 |
-| AlN/GaN, GaN/SiC, AlN/SiC (0001) | 490, 305, 470 | 510, 434, 765 | 547, 449, 806 |
-| TiN/MgO(001) | ~700 | 406 | 498 |
-| Au on an alkyl monolayer, S- against CH₃-terminated | ~×2 | 101 against 77 (×1.3) | 94 against 97 |
+| Al/diamond, clean / O- / H-terminated | up to ~230 / 180–230 / 23–54 | 289 / 254 / 14 | 148 / 148 / 148 |
+| Au/Si, clean contact | – | 179 | 166 |
+| Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 31 | 37 |
+| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 69 / 147 / 187 | 151 at 300 K |
+| Pt/Si, clean contact | 80–150 | 276 | 236 |
+| Al/Si with 1 nm Ta, clean contact | 70 (250 without) | 241 (384 without) | 230 |
+| CoSi₂/Si(100) | ~480 | 412 | 444 |
+| AlN/GaN, GaN/SiC, AlN/SiC (0001) | 490, 305, 470 | 518, 437, 769 | 547, 449, 806 |
+| TiN/MgO(001) | ~700 | 426 | 498 |
+| Au on an alkyl monolayer, S- against CH₃-terminated | ~×2 | 107 against 79 (×1.35) | 94 against 97 |
 
 The model improves clearly on the DMM for metals on diamond and in its response to termination, bonding and oxide layers. For
 epitaxial non-metal pairs it is no better than the DMM. The contrast between bonded and unbonded molecular layers has the right
@@ -125,6 +131,7 @@ python /challenge/score.py --set public --json /workspace/results/public_score.j
 ```
 
 Late in a long run (after 2.6 h) contacts are sampled once instead of three times, and after 3.5 h not probed at all, so that
-every structure is answered within the 4 h limit. Runs without network access. On a GPU a structure needs roughly 24–60 MACE force calls on at most 2,600 atoms plus the
+every structure is answered within the 4 h limit. Runs without network access. The GPU is checked once against the CPU's forces; after any GPU error (memory, driver, wrong numbers) the
+structure is finished on the CPU. On a GPU a structure needs roughly 24–60 MACE force calls on at most 2,600 atoms plus the
 phonons of crystals not seen before; on 4 CPU cores it takes 1–8 minutes.
 AI use: code and analysis were developed with Claude (Anthropic) as a coding agent under the authors' direction.

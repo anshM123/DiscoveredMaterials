@@ -28,9 +28,35 @@ def model_path():
         "file downloaded from %s" % (MODEL_FILE, MODEL_URL))
 
 
+_GPU = {"off": False, "failures": 0, "checked": False}
+
+
+def gpu_failed(err):
+    """Continue on the CPU after a GPU error (memory, driver, unsupported card, wrong numbers)."""
+    _GPU["off"] = True; _GPU["failures"] += 1
+    print(f"[gpu] {type(err).__name__}: {str(err)[:160]} -> using the CPU", flush=True)
+    try:
+        import torch
+        torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
+def gpu_retry():
+    """Give the GPU another chance for the next structure (not after three failures).
+    True if the device changed."""
+    if _GPU["off"] and _GPU["failures"] < 3:
+        _GPU["off"] = False
+        return True
+    return False
+
+
 def device():
-    """$TBC_DEVICE if set, else CUDA when a GPU is visible (grading A100), else CPU."""
+    """$TBC_DEVICE if set, else CUDA when a GPU is visible (grading A100), else CPU;
+    always the CPU while the GPU is switched off by gpu_failed."""
     d = os.environ.get("TBC_DEVICE")
+    if _GPU["off"]:
+        return "cpu"
     if d:
         return d
     try:
@@ -40,7 +66,28 @@ def device():
         return "cpu"
 
 
+def _check_gpu(make):
+    """Once per process: the GPU must reproduce the CPU's forces on a small distorted cell."""
+    import numpy as np
+    from ase.build import bulk
+    f = []
+    for d in ("cuda", "cpu"):
+        a = bulk("Si", "diamond", a=5.43, cubic=True); a.rattle(0.05, seed=1); a.calc = make(d); f.append(a.get_forces())
+    err = float(np.abs(f[0] - f[1]).max())
+    if not err < 1e-3:
+        raise RuntimeError(f"GPU and CPU forces differ by {err:.2g} eV/A")
+    _GPU["checked"] = True
+
+
 def calculator(dtype="float64", dispersion=False):
     """ASE calculator: MACE-OMAT-0 (medium), optionally with D3(BJ) dispersion."""
     from mace.calculators import mace_mp
-    return mace_mp(model=model_path(), default_dtype=dtype, device=device(), dispersion=dispersion)
+    make = lambda d: mace_mp(model=model_path(), default_dtype=dtype, device=d, dispersion=dispersion)
+    if device() == "cuda":
+        try:
+            if not _GPU["checked"]:
+                _check_gpu(make)
+            return make("cuda")
+        except Exception as e:
+            gpu_failed(e)
+    return make(device())

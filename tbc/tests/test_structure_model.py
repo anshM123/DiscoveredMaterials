@@ -108,11 +108,12 @@ def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
                 raise RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB")
             return np.ones((len(atoms), 3))
     monkeypatch.setenv("TBC_DEVICE", "cuda")
+    monkeypatch.setattr(mace_model, "_GPU", {"off": False, "failures": 0, "checked": True})
     monkeypatch.setattr(mace_model, "calculator", lambda dtype="float64", dispersion=False: Calc(True))
     monkeypatch.setitem(sp._CALC, "float32", Calc(False))
     a = _slab(1); a.calc = sp._CALC["float32"]
     f = m.Probe(a)._forces(a, a.positions.copy())
-    assert f.shape == (len(a), 3) and os.environ["TBC_DEVICE"] == "cpu" and sp._CALC["float32"].ok
+    assert f.shape == (len(a), 3) and mace_model.device() == "cpu" and sp._CALC["float32"].ok
 
 
 def test_pace_keeps_every_structure_answered():
@@ -127,3 +128,19 @@ def test_long_waves_cross_weak_contacts():
     lowest = weak.Mel[0] / free.Mel[0]
     assert lowest > 0.9 and alone.Mel[0] / free.Mel[0] < 0.5
     assert alone.G(300) < weak.G(300) < 0.3 * free.G(300)
+
+
+def test_any_gpu_error_falls_back_to_the_cpu(monkeypatch):
+    """A GPU that fails is dropped for the structure at hand, retried for the next one, and
+    given up after three failures; the answer then comes from the CPU."""
+    import mace_model as mm
+    monkeypatch.setattr(mm, "_GPU", {"off": False, "failures": 0, "checked": False}); monkeypatch.setenv("TBC_DEVICE", "cuda")
+    used = []
+    def fake(cif, T, context, last=True):
+        used.append((mm.device(), last))
+        if mm.device() == "cuda":
+            raise RuntimeError("CUDA error: no kernel image is available")
+        return [1.0]
+    monkeypatch.setattr(m, "_predict", fake)
+    assert [m.predict("x", [300], {}) for _ in range(5)] == [[1.0]] * 5
+    assert used == [("cuda", False), ("cpu", True)] * 3 + [("cpu", True)] * 2
