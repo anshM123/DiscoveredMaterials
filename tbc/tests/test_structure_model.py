@@ -113,3 +113,7 @@ def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
     a = _slab(1); a.calc = sp._CALC["float32"]
     f = m.Probe(a)._forces(a, a.positions.copy())
     assert f.shape == (len(a), 3) and os.environ["TBC_DEVICE"] == "cpu" and sp._CALC["float32"].ok
+
+
+def test_pace_keeps_every_structure_answered():
+    assert m.pace(0) == (3, True) and m.pace(3 * 3600) == (1, True) and m.pace(3.7 * 3600) == (1, False)
