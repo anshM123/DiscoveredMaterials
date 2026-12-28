@@ -203,3 +203,29 @@ def test_perfect_crystal_has_no_interface_and_alloy_scatters():
         s[i] = "Ge"
     at.set_chemical_symbols(s); t, g = m.alloying(at, si); x = 13 / len(s); d = 72.63 - 28.085
     assert abs(g / (x * (1 - x) * (d / (28.085 + x * d)) ** 2) - 1) < 1e-3 and abs(t * 1e10 - 21.7) < 0.1
+
+
+def test_coherent_flux_is_bounded_by_the_diffuse_limit(monkeypatch):
+    """k_par conserved: at most the ordinary diffuse mismatch, equal to it if nothing depends on k."""
+    r = np.random.default_rng(0); A, B = r.random((25, 40)), r.random((25, 40)); out = {}
+    monkeypatch.setattr(m.sp, "plane_vectors", lambda c: None); monkeypatch.setattr(m.sp, "channels", lambda d, pl: (d["M"], None))
+    f = m.sp.coherent_flux(dict(cell=0, M=A), dict(cell=0, M=B)); a, b = A.mean(0), B.mean(0)
+    assert np.all(f <= a * b / (a + b) + 1e-12)
+    flat = m.sp.coherent_flux(dict(cell=0, M=np.ones((25, 40))), dict(cell=0, M=3 * np.ones((25, 40)))); assert np.allclose(flat, 0.75)
+
+
+def test_conducting_compounds():
+    yes, no = (["Al"], ["Ti", "N"], ["Co", "Si"], ["Ti", "C"], ["Cu"]), (["Al", "N"], ["Si"], ["Mg", "O"], ["Ti", "O"], ["Mo", "S"], ["Si", "C"], ["C"])
+    assert all(map(m.conducts, yes)) and not any(map(m.conducts, no))
+
+
+def test_single_graphene_sheet_is_a_layer():
+    """Also between crystals that contain carbon themselves; graphite's own sheets are not."""
+    from ase import Atoms
+    a, b = 2.522, 1.456; g = Atoms("C4", positions=[(0, 0, 0), (0, b, 0), (a / 2, 1.5 * b, 0), (a / 2, 2.5 * b, 0)], cell=[a, 3 * b, 3.35], pbc=True)
+    lo, hi = (bulk(x, "diamond", a=3.567, cubic=True).repeat((3, 3, 2)) if x == "C" else bulk(x, "fcc", a=3.567, cubic=True).repeat((3, 3, 2)) for x in ("C", "Cu"))
+    s = g.repeat((4, 2, 1)); s.set_cell([10.701, 10.701, 3.35], scale_atoms=True); s = s[s.positions[:, 2] < 1]
+    s.positions[:, 2] += lo.positions[:, 2].max() + 3.2; up = hi.copy(); up.positions[:, 2] += s.positions[:, 2].max() + 3.1
+    at = lo + s + up; at.set_cell([10.701, 10.701, up.positions[:, 2].max() + 20])
+    assert [r[0] for r in m.segment(at, bulk("C", "diamond", a=3.567, cubic=True), bulk("Cu", "fcc", a=3.567, cubic=True))[0]] == ["L", "M", "R"]
+    assert m.free_sheets(g.repeat((3, 3, 2))).all() and not m.free_sheets(lo).any()

@@ -280,6 +280,14 @@ def specular_flux(d1, d2, mid=None):
     return (_tz(d1, V1, mid, V3) * _tz(mid, V3, d2, V2) * np.minimum(np.minimum(M1, M2), M3)).mean(0)
 
 
+def coherent_flux(d1, d2):
+    """Diffuse mismatch at a coherent interface of two crystals: the lattice of the interface
+    conserves k_par (up to its own reciprocal vectors), so the channels are shared out at each
+    k_par separately, <M1 M2/(M1+M2)>_k. Never above the ordinary diffuse limit."""
+    pl = plane_vectors(d1["cell"]); M1, _ = channels(d1, pl); M2, _ = channels(d2, pl); s = M1 + M2
+    return np.divide(M1 * M2, s, out=np.zeros_like(s), where=s > 0).mean(0)
+
+
 # ------------------------------------------------------------------ surface vibrations
 def surface_ratio(d, depth=15.0, nk=14, rc=6.5, sigma=0.35):
     """Local density of states of the outermost atoms of the crystal cut normal to c,

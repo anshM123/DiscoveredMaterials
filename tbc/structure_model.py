@@ -47,6 +47,16 @@ def is_metallic(symbols):
     return float(np.mean([x in METALS for x in symbols])) >= 0.9
 
 
+D_BLOCK = set("Ti V Cr Mn Fe Co Ni Zr Nb Mo Ru Rh Pd Hf Ta W Re Os Ir Pt".split())
+
+
+def conducts(symbols):
+    """Metals, and the compounds of d metals with C, N, B, Si or Ge that conduct like metals
+    (TiN, TiC, CoSi2, NiSi ...); no electronic structure is computed here."""
+    s = set(symbols)
+    return is_metallic(symbols) or bool(s & D_BLOCK) and s <= D_BLOCK | {"C", "N", "B", "Si", "Ge"}
+
+
 def contact_K(S, n):
     """Stiffness per area (N/m^3) of a contact with coupling S (eV^2/A^6) carried by
     N = n^(2/3) atoms per area: N springs k with S/3 = N k^2 per direction -> K = N k."""
@@ -176,6 +186,32 @@ def _turned(at, left, right, tol=0.6):
     return np.where(np.minimum(dl, dr) > tol, "M", np.where(dl <= dr, "L", "R"))
 
 
+def free_sheets(at, tmax=5.0):
+    """Mask of the atoms in thin sheets without a bond to anything else (graphene, h-BN, MoS2):
+    non-metallic bonded clusters that are endless in both in-plane directions and at most tmax (A) thick."""
+    from ase.neighborlist import neighbor_list
+    from ase.data import covalent_radii as cr
+    i, j, d, S = neighbor_list("ijdS", at, 3.9); k = d < 1.22 * (cr[at.numbers[i]] + cr[at.numbers[j]])
+    i, j, S = i[k], j[k], S[k]; first = np.searchsorted(i, np.arange(len(at) + 1)); z = at.positions[:, 2]
+    seen, out = np.zeros(len(at), bool), np.zeros(len(at), bool); off = np.zeros((len(at), 3), int)
+    for a in range(len(at)):
+        if seen[a]:
+            continue
+        seen[a] = True; todo, comp, wind = [a], [a], set()
+        while todo:
+            u = todo.pop()
+            for e in range(first[u], first[u + 1]):
+                v, o = j[e], off[u] + S[e]
+                if not seen[v]:
+                    seen[v] = True; off[v] = o; todo.append(v); comp.append(v)
+                elif (o != off[v]).any():
+                    wind.add(tuple(o - off[v]))
+        w = np.array(sorted(wind))
+        if len(w) and np.linalg.matrix_rank(w[:, :2]) == 2 and not w[:, 2].any() and np.ptp(z[comp]) <= tmax and not is_metallic(at[comp].get_chemical_symbols()):
+            out[comp] = True
+    return out
+
+
 def segment(at, left, right):
     """Layers of the interface file (see _segment). If one of two different crystals is not
     found, no atom has the full surroundings of its crystal (layers one or two planes thin):
@@ -212,6 +248,13 @@ def _segment(at, left, right, by_element=False):
         lb = np.where(np.minimum(dL, dR) > 0.45, "M", "L"); tw = _turned(at, left, right)
         if tw is not None:
             lb = np.where(lb == "M", "M", np.where(tw == "M", np.where(z < np.median(z), "L", "R") if not at.info.get("periodic") else "L", tw))
+    # free-standing sheets are layers of their own, unless a crystal itself consists of sheets
+    free = np.zeros(len(at), bool)
+    if not free_sheets(big(left), 12.0).any() and not free_sheets(big(right), 12.0).any():
+        free = free_sheets(at)
+        if free.any() and not free.all():                    # between the two crystals only
+            free &= (z > z[~free].min()) & (z < z[~free].max())
+        lb = np.where(free, "M", lb)
     if by_element:                                           # shared elements follow the plane below
         sy = np.array(at.get_chemical_symbols()); a_, b_ = set(left.get_chemical_symbols()), set(right.get_chemical_symbols())
         o = np.isin(sy, list(a_ - b_)), np.isin(sy, list(b_ - a_)); k = np.nonzero(o[0] | o[1])[0]
@@ -241,6 +284,8 @@ def _segment(at, left, right, by_element=False):
     out = []
     for k, (p, a, b) in enumerate(runs):
         q = np.nonzero((z >= a - 0.13) & (z < b + 0.13))[0]
+        if p == "M" and free[q].any():                       # a sheet, however thin
+            f = z[q[free[q]]]; q = q[free[q]]; out.append([p, f.min() - 0.2, f.max() + 0.2, q]); continue
         if p == "M":
             s = [at.get_chemical_symbols()[i] for i in q]
             foreign = [x for x in s if x not in Ls | Rs and x != "H"]
@@ -534,8 +579,8 @@ class Contact:
         self.s1, self.s2, self.S, self.S3, self.mix, self.Reph, self.K = s1, s2, S, S3, mix, Reph, K
         M1, M2 = s1.M, s2.M
         Mel = np.divide(M1 * M2, M1 + M2, out=np.zeros_like(W), where=(M1 + M2) > 0)
-        if flux is not None:                                 # coherent boundary: k_par conserved
-            Mel = np.maximum(Mel, flux)
+        if flux is not None:                                 # coherent interface: k_par conserved
+            Mel = np.asarray(flux)
         if GOLDEN and S is not None:
             # transmission t/(1+t) of the mismatch flux; t: bonds acting independently (golden
             # rule) plus all bonds acting together on a long wave, (K / w z)^2 with
@@ -671,14 +716,19 @@ def superlattice_flux(cif_path, context):
         log("superlattice phonons unavailable:", type(e).__name__, str(e)[:120]); return None
 
 
-def grain_flux(context):
-    """Flux through a coherent boundary between two orientations of one crystal (a twin): the
-    diffuse limit would halve the heat flow even where the lattice hardly notices it."""
+def lattice_flux(context, alike):
+    """Elastic flux of a contact between two crystals with the same in-plane lattice, where
+    k_par is conserved (None otherwise). Two orientations of one crystal (a twin): matching
+    channels pass, since the diffuse limit would halve the heat flow even where the lattice
+    hardly notices the boundary."""
     try:
         d1, d2 = sp.with_fc(context["left_cif"]), sp.with_fc(context["right_cif"])
         if d1 is None or d2 is None or not sp.same_plane(d1["cell"], d2["cell"]):
             return None
-        return sp.specular_flux(d1, d2)
+        if not alike:
+            return sp.coherent_flux(d1, d2)
+        s = d1["M"] + d2["M"]
+        return np.maximum(np.divide(d1["M"] * d2["M"], s, out=np.zeros_like(s), where=s > 0), sp.specular_flux(d1, d2))
     except Exception as e:
         log("coherent boundary flux unavailable:", type(e).__name__, str(e)[:120]); return None
 
@@ -723,8 +773,10 @@ def analyse(cif_path, context, budget=None):
     els = [pure[r[0]] if r[0] in pure else set(np.array(at.get_chemical_symbols())[r[3]]) for r in runs]
     contacts, info = [], []; flux = None
     alike = left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True)
-    if alike and {"L", "R"} <= {r[0] for r in runs} and not (SL.metal or SR.metal):
-        flux = grain_flux(context)
+    if any({r[0], q[0]} == {"L", "R"} for r, q in zip(runs[:-1], runs[1:])) and not (conducts(left.get_chemical_symbols()) or conducts(right.get_chemical_symbols())):
+        # non-metals only: with a conductor, measured conductances exceed the k_par-conserving elastic
+        # flux (Cu/diamond, TiN/MgO), so another channel is at work and the diffuse limit is kept
+        flux = lattice_flux(context, alike)
     if alike and not pairs and not SL.metal:                 # one crystal: ballistic, or an alloy
         g = alloying(at, left)
         if g is not None:
@@ -754,7 +806,7 @@ def analyse(cif_path, context, budget=None):
             except Exception as e:
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None
-        contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} else None))
+        contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} and (alike or mx is None) else None))
         info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx, K=K))
     return SL, SR, runs, solids, thick, contacts, info, probe
 
