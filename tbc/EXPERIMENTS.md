@@ -438,3 +438,24 @@ itself (convergence check in k-mesh below).
 * **Mean 5% over five**, against 42% for full-dispersion DMM and 214–894% for
   Debye DMM/AMM. The two-class η is confirmed on fresh pairs, including both
   new III-V/IV interfaces.
+
+## Entry 2: wrongly cut (111) test surfaces found and rebuilt (28 Dec 2026)
+
+Our own diamond(111) and Si(111) literature structures ended on atoms with one bond to the crystal (three broken) instead of three
+(one broken). Found by counting the bonds of the outermost atoms; the supplied challenge files are correct. All were rebuilt and relaxed
+the same way, with **no change of the model**. 300 K, MW m^-2 K^-1:
+
+| structure | wrong cut | correct cut | published |
+|---|---|---|---|
+| Al/diamond clean, O | 289, 254 | 186, 201 | up to ~230, 180-230 |
+| Al/H/diamond (MACE distance; MACE + D3 distance) | 14; 17 | 2; 20 | 23-54 |
+| Au, Pt, Pb, Cu on diamond | 62, 124, 20, 185 | 32, 64, 20, 76 | 40-76, 145, 30, 33-73 |
+| Au, Pt, Al, Ta(1 nm)/Al on Si | 179, 276, 384/349, 241 | 195, 270, 355, 235 | -, 80-150, 250-380, 70 |
+| Al, Au on a-SiO2/Si | 187, 31 | 232, 33 | 138, 43 |
+| Au on S-, CH3-terminated monolayer | 107, 79 | 146, 89 | ratio ~2 |
+
+New: SiC/Si 451 (293-620), diamond/Si 319, Al/MgO(001) 322, GaN/Si with Si-N and Si-Ga bonds 360 and 315, Ni/diamond 133,
+Pt/sapphire 58, Al/H/Si 48; O-terminated diamond with Pt, Au, Pb 25, 13, 78; Au/H/diamond below 1 at the MACE distance.
+Scorecard (28 checks, tolerances set by us before the rebuild): 22 with the wrong cuts; 20 with the correct ones, or 21 if 20 against the
+range 23-54 for Al/H/diamond is counted as a pass. Lost: Au/diamond, Pt/diamond, the Pb/diamond temperature rise; gained: the strict
+monolayer ratio, and Al/H/diamond under the looser reading.
