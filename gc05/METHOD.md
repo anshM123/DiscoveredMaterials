@@ -100,6 +100,9 @@ pairs known. The other metals on diamond, silicon and sapphire below were not us
 Replacing the chain formula for the outermost atoms by surface vibrations computed from each crystal's own force constants
 (`structure_phonons.surface_ratio`) changes the conductances by 2–15%.
 
+Glassy layers were recognised last (28 Dec 2026). The error was noticed on the measured Al/native oxide/Si curve, which comes from the same paper as two
+of the public tests; the correction itself contains no number taken from it. It leaves that curve 24% low at 100 K and 40% high at 300 K.
+
 ## 5. Results
 
 Public tests (official harness and scorer, inside this image, no network): **4 of 4, eligible.**
@@ -128,7 +131,7 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Au/Si, clean contact | – | 195 [179] | 166 |
 | Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 32 [31] | 38 |
 | Si/diamond with amorphous Si, 0.98 / 4.88 nm (thickness set in the formula, contact from a cell with 0.5 nm; (111) here, (100) measured) | 201 ± 54 / 70 | 254 / 132 | – |
-| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 3) [69 / 147 / 187] | 147 at 300 K |
+| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 4) [69 / 147 / 187] | 147 at 300 K |
 | Pt/Si, clean contact | 80–150 | 270 [276] | 236 |
 | Al/Si with 1 nm Ta, clean contact | 70 (250 without) | 235 (355 without) | 231 |
 | 3C-SiC(111)/Si(111) (new) | 620 grown, 293 bonded and annealed (4H-SiC) | 451 | 478 |
