@@ -752,26 +752,55 @@ class Contact:
         done = self.mix[0] if DISORDER and self.mix and self.mix[2] else 0.0
         for t, s in getattr(self, "glass", ()):
             R += max(0.0, t - done) / k_min(s, T)
-        return 1 / (R + (self.Reph(T) if self.Reph is not None else 0.0))
+        return self.Reph.apply(1 / R, T) if self.Reph is not None else 1 / R
 
 
 class ElectronPhonon:
-    """Resistance between a metal block's electrons and its lattice (m^2K/W): members in
-    parallel, sqrt(g k_p) for the crystal, g d for a thin film (literature g, k_p).
-    Where the metal's atoms are bonded to the neighbour as strongly as to each other, its
-    electrons reach the neighbour's vibrations directly and the step is bypassed; the
-    bonded share is the force-constant ratio sqrt(S / S_metal) of the MACE probe (0..1)."""
+    """The step between a metal block's electrons and its lattice, in series with the
+    lattice conductance G0 of a contact. Members of the block in parallel: sqrt(g k_p) for the
+    crystal, g d for a thin film (literature g, k_p). G0 is defined by the vibrations that
+    arrive at the contact, which left the metal about a mean free path away, so the half
+    Sharvin resistance 1/(2 G_rad) contained in the diffusive 1/sqrt(g k_p) is taken off
+    (Marshak boundary condition). In parallel, electrons lose heat directly to the joint
+    vibrations of the bonded planes, one atomic layer of either solid:
+    h = bonded * g * (n1^-1/3 + n2^-1/3), with the bonded share sqrt(S / S_metal) of the MACE
+    probe (0..1). The direct path can bypass the step, it does not add to G0."""
 
-    def __init__(self, metals, bonded):
+    def __init__(self, metals, bonded, metal=None, other=None):
         from predict import metal_params
-        self.f = 1.0 - min(1.0, bonded)
+        self.b = min(1.0, max(0.0, bonded))
         self.metals = [(n, d) for n, d in metals if n in materials_known() and metal_params(n) is not None]
+        self.metal, self.other = metal, other
 
-    def __call__(self, T):
+    def series(self, T):
+        """Resistance of the step (m^2 K / W)."""
         from predict import G_ep
-        if not self.metals or self.f <= 0:
+        G = 0.0
+        for n, d in self.metals:
+            if d is None:
+                R = 1 / G_ep(n, T)
+                if self.metal is not None:
+                    R = max(R - 0.5 / self.metal.G_rad(T), 0.0)
+                if R == 0.0:
+                    return 0.0
+                G += 1 / R
+            else:
+                G += G_ep(n, T, d=d)
+        return 1 / G if G > 0 else 0.0
+
+    def direct(self, T):
+        from predict import metal_params
+        if self.metal is None or self.other is None:
             return 0.0
-        return self.f / sum(G_ep(n, T) if d is None else G_ep(n, T, d=d) for n, d in self.metals)
+        g = metal_params(self.metals[0][0])["g"]
+        x = HBAR * W / (KB * T)                              # quantum freeze-out of the metal's vibrations
+        c = float(np.sum(self.metal.D * x ** 2 * np.exp(-x) / (1 - np.exp(-x)) ** 2) / np.sum(self.metal.D))
+        return self.b * g * c * sum(np.cbrt(1 / s.n) for s in (self.metal, self.other))
+
+    def apply(self, G0, T):
+        if not self.metals or G0 <= 0:
+            return G0
+        return min(G0, 1 / (1 / G0 + self.series(T)) + self.direct(T))
 
 
 def materials_known():
@@ -935,7 +964,7 @@ def analyse(cif_path, context, budget=None):
                         block.append((el, None if k in (0, len(runs) - 1) else thick[k] * 1e-10)); k += step
                     Sm = [s.Smin for s in (SL, SR) if s.metal and np.isfinite(s.Smin)]
                     bv = float(np.sqrt(S / min(Sm))) if Sm else 1.0
-                    R = ElectronPhonon(block, bv)
+                    R = ElectronPhonon(block, bv, *((A, B) if A.metal else (B, A)))
             except Exception as e:
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None

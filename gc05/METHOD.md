@@ -67,11 +67,14 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   the directions of their bonds (in polytypes such as 3C | 4H SiC, sites that occur in both go with their surroundings), and the boundary is a contact like any other (diffuse limit; for a boundary coherent in the
   plane, e.g. a twin, the flux with k_∥ conserved if larger). Foreign atoms dissolved in a cell with no interface scatter by
   their mass (Tamura's rate); strain and bond disorder of the alloy are left out.
-* **Electrons.** Metal layers in contact form one block. The electron–phonon step of a metal block (Majumdar–Reddy
-  √(g κ_p), g·d for films) is counted only for the share of the contact that is *not* bonded, 1 − √(S/S_metal), with
-  S_metal the coupling inside the metal. **This rule is a physical hypothesis, not a derivation:** electrons that share
-  bonds with the neighbour couple to its vibrations directly (interfacial electron–phonon coupling, discussed e.g. in
-  arXiv:1412.2465 and arXiv:2510.27499).
+* **Electrons.** Metal layers in contact form one block. Its electrons hand the heat to its lattice in series with the lattice
+  conductance G₀ of the contact (Majumdar–Reddy √(g κ_p); g·d for films; literature g and κ_p). G₀ is defined by the
+  vibrations that arrive at the contact, which left the metal about a mean free path away, so the half Sharvin resistance 1/(2 G_rad) that the
+  diffusive expression also contains is taken off (Marshak boundary condition). In parallel, electrons lose heat directly to the joint
+  vibrations of the bonded planes, h = b·g·(n₁^(−1/3) + n₂^(−1/3)): one atomic layer of either solid, with the bonded share b = min(1, √(S/S_metal)) of
+  the MACE probe. G = min(G₀, 1/(1/G₀ + R_step) + h). **The direct path is a physical hypothesis, not a derivation** (interfacial electron–phonon
+  coupling, discussed e.g. in arXiv:1412.2465 and arXiv:2510.27499). In practice the step matters for Au and Ag, whose electrons couple weakly, on
+  well-conducting contacts, and hardly for Al, Ni, Ti, Pt or Mo.
 
 Layers add in the Landauer way: R = Σ 1/G_contact − Σ 1/G_rad(interior layers), plus t/κ_min for glassy
 layers. A layer is glassy when the sorted distances of its atoms to their 14 nearest neighbours do not repeat from atom to atom (median
@@ -106,8 +109,12 @@ pairs known. The other metals on diamond, silicon and sapphire below were not us
 Replacing the chain formula for the outermost atoms by surface vibrations computed from each crystal's own force constants
 (`structure_phonons.surface_ratio`) changes the conductances by 2–15%.
 
-Glassy layers were recognised last (28 Dec 2026). The error was noticed on the measured Al/native oxide/Si curve, which comes from the same paper as two
+Glassy layers were recognised on 28 Dec 2026. The error was noticed on the measured Al/native oxide/Si curve, which comes from the same paper as two
 of the public tests; the correction itself contains no number taken from it. It leaves that curve 24% low at 100 K and 40% high at 300 K.
+
+The electron step was changed last (28 Dec 2026). Before, it was skipped for the bonded share of a contact, for every metal, which left Au/Si at 195. The reason
+for the change was the measured Au/Si value and the literature on weakly coupled metals. A first form without the Marshak term would have moved Al/GaN at 700 K to the edge of its public limit;
+this made us look for the double counting, so that term was not found blind. The rule was then fixed before Ag, Cu, Cr, Ni, Mo and Ti on silicon were computed.
 
 ## 5. Results
 
@@ -134,7 +141,11 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Pb/diamond | 30 | 20 [20] | 6 |
 | Al/diamond, clean / O-terminated | up to ~230 / 180–230 | 186 / 201 [289 / 254] | 148 / 148 |
 | Al/diamond, H-terminated, metal at the MACE + D3 distance / at the MACE distance (0.47 Å further) | 23–54 | 20 / 2 [14] | 148 |
-| Au/Si, clean contact | – | 195 [179] | 166 |
+| Al/Si, HF-cleaned (Al/Si is also a public test) | 363 † | 355 | 389 |
+| Au/Si, HF-cleaned | 116 † | 140 (195 with the earlier electron rule) [179] | 166 |
+| Ag/Si, HF-cleaned (computed after the rule was fixed) | 158 † | 142 (208 without the electron step) | 206 |
+| Cu/Si, HF-cleaned (computed after the rule was fixed) | 269 † | 345 | 360 |
+| Cr/Si, HF-cleaned (computed after the rule was fixed; no electron data for Cr in our tables) | 397 † | 366 | 415 |
 | Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 32 [31] | 38 |
 | Si/diamond with amorphous Si, 0.98 / 4.88 nm (thickness set in the formula, contact from a cell with 0.5 nm; (111) here, (100) measured) | 201 ± 54 / 70 | 254 / 132 | – |
 | Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 4) [69 / 147 / 187] | 147 at 300 K |
@@ -144,15 +155,18 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | CoSi₂/Si(100) | ~480 | 412 | 444 |
 | AlN/GaN, GaN/SiC, AlN/SiC (0001) | 490, 305, 470 | 347, 286, 607 | 547, 449, 806 |
 | TiN/MgO(001) | ~700 | 426 | 498 |
-| Au on an alkyl monolayer, S- against CH₃-terminated | ~×2 | 146 against 89 (×1.64) [×1.35] | 122 against 124 |
+| Au on an alkyl monolayer, S- against CH₃-terminated | ~×2 | 124 against 94 (×1.32; ×1.64 with the earlier electron rule) | 122 against 124 |
+
+† M. Blank, L. Weber, J. Appl. Phys. 125, 095302 (2019), supplementary table, read from a search excerpt and not from the table itself; the paper gives ±20%.
 
 What this shows: the model responds to termination and bonding, which the DMM cannot (H against O on diamond, bonded against unbonded
 monolayers). **Heavy metals on bare diamond are below the measurements** (Pt by a factor 2.3; Pb and Au by about 1.5 to 1.8), although above the DMM. We tested
 whether energy-exchanging transfer is underestimated, with classical molecular dynamics of clean Pt/diamond using a potential fitted to MACE forces (`tbc/md_check`):
 56 ± 10 at 75 K (model with classical statistics 56) and 28 ± 6 at 300 K (model 73). The runs are short and noisy, but they give no sign of a missing vibrational channel, so
 the equations were left alone; the cause of the difference from the measured samples is open; oxygen on the surface does not explain it (Pt/O/diamond 25, Au/O/diamond 13, but Pb/O/diamond 78). Molecular dynamics with a
-trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). **Metals on clean silicon are too
-high**, like the DMM, and Al on oxidised silicon is too high at room temperature. Contacts held only by van der Waals forces depend strongly on the supplied
+trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). On clean silicon the five metals of one
+measured series are within 28% (earlier versions of this file compared Au/Si with 43, which very likely belongs to an oxidised wafer). **Al on oxidised silicon is too high** at room temperature, and Pt/Si is too high. **The bonded against unbonded
+monolayer contrast is too small**: the electron step limits both contacts, and our molecular layers conduct too well. Contacts held only by van der Waals forces depend strongly on the supplied
 distance (H-terminated diamond: a factor 10 for 0.47 Å). For epitaxial non-metal pairs the mean deviation from the three published nitride values is 25% (DMM 41%).
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).

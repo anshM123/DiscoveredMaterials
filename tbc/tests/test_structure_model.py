@@ -48,10 +48,23 @@ def test_reciprocity():
     assert m.Contact(si, al, 0.5, (0.1, 0.3)).G(400) == pytest.approx(m.Contact(al, si, 0.5, (0.1, 0.3)).G(400), rel=1e-6)
 
 
-def test_electron_phonon_only_for_unbonded_share():
-    assert m.ElectronPhonon([("Au", None)], 1.2)(300) == 0.0
-    r = m.ElectronPhonon([("Au", None)], 0.0)(300)
-    assert m.ElectronPhonon([("Au", None), ("Ti", 5e-10)], 0.0)(300) < 0.5 * r
+def test_electron_step():
+    al, au_like, si = solid("Al"), solid("Al"), solid("Si2")
+    for s in (al, au_like):
+        s.metal = True
+    step = lambda el, b, **k: m.ElectronPhonon([(el, None)], b, au_like, si, **k)
+    G = 200e6
+    # weakly coupled electrons (Au) cost conductance even at a bonded contact; strongly coupled ones (Ni) do not
+    assert step("Au", 1.0).apply(G, 300) < 0.8 * G
+    assert step("Ni", 1.0).apply(G, 300) == G
+    # more bonding never lowers the result, which never exceeds the lattice conductance
+    v = [step("Au", b).apply(G, 300) for b in (0.0, 0.5, 1.0, 1.2)]
+    assert v[0] < v[1] < v[2] == v[3] <= G
+    # a film of a strongly coupled metal takes the heat over from gold's electrons
+    both = m.ElectronPhonon([("Ti", 5e-10), ("Au", None)], 0.0, au_like, si)
+    assert both.series(300) < 0.5 * step("Au", 0.0).series(300)
+    # weak contacts are not limited by the step
+    assert step("Au", 1.0).apply(5e6, 300) == pytest.approx(5e6, rel=0.02)
 
 
 def test_metal_detection_ignores_stray_atoms():

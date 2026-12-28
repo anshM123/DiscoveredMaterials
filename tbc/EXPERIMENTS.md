@@ -499,3 +499,23 @@ None of the 18 public and about 85 other test structures is read differently, so
 151 stored structures, the 18 public ones among them, are read as before. No measured conductance was used, and there is none here to compare with.
 Not adopted: electrons carrying heat across metal | TiC contacts. With it the public TiC ratio would be about 4 (1.48 measured).
 Known gap: diamond/Ti/TiC gives 52 because the Ti | TiC joint of our test structure is stretched (2.74 A); not a prediction for a real stack.
+
+### Metals on clean silicon: the electron step (28 Dec 2026, model changed)
+
+Au/Si was judged against 43, which very likely belongs to an oxidised wafer. On HF-cleaned Si one series gives Au 116, Ag 158, Cu 269, Al 363, Cr 397 (Blank and Weber,
+J. Appl. Phys. 125, 095302; numbers from a search excerpt of the supplementary table, not checked in the table itself; +-20%). Against that the model was 68% high for Au.
+Cause: the electron-phonon step was skipped at every bonded contact. Now it is always there, with (a) the half Sharvin resistance taken off, which the diffusive formula and G0 both
+contain, and (b) a direct path of finite strength through the bonded planes (`ElectronPhonon`). No number was fitted. Without (a), Al/GaN at 700 K would sit at about -20% (limit 20%):
+that is how the double counting was noticed. The rule was fixed before Ag, Cu, Cr, Ni, Mo, Ti were run.
+
+| M/Si at 300 K | lattice only | now | full-dispersion DMM | measured |
+|---|---|---|---|---|
+| Al | 355 | 355 | 389 | 363 |
+| Au | 195 | 140 | 166 | 116 |
+| Ag | 208 | 142 | 206 | 158 |
+| Cu | 345 | 345 | 360 | 269 |
+| Cr | 366 | 366 | 415 | 397 |
+| mean deviation | 28% | 14% | 24% | |
+
+No measured value used for: Ni 390, Mo 303, Ti 326 (molecular dynamics of a sharp Si/Ti contact, arXiv:2511.16646: about 430).
+Cost: Au on S- against CH3-terminated monolayers goes from x1.64 to x1.32 (about x2 measured). Oxide, sapphire (Au 50, Al 371) and diamond contacts do not move at 300 K.
