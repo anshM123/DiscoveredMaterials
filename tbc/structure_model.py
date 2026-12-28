@@ -30,6 +30,7 @@ T1, T2 = 300.0, 700.0    # K: temperatures at which the thermal modulation is me
 MAX_ATOMS = 2600         # atoms in one probe calculation (memory)
 EVEXP2 = (1.602176634e-19 / 1e-20)          # eV/A^2 -> N/m
 INELASTIC = True
+GLASS = 0.013                # disorder() above this: glass (crystalline non-metal films 0 to 0.002, glasses from 0.018)
 GOLDEN = True
 DISORDER = True
 
@@ -535,6 +536,40 @@ def film_order(at, q):
     return float(np.mean([cn[core[sy[core] == e]].std() for e in set(sy[core])]))
 
 
+def disorder(at, q, k=14, rc=6.5):
+    """For each atom of q: how far its sorted distances to its k nearest atoms (of q) are from
+    those of its third best look-alike of the same element, relative to their mean. Atoms of a
+    crystal repeat (0 to 0.01); in a glass no two surroundings agree (0.018 and more), although
+    all bond numbers may be perfect as in SiO2 or amorphous Si."""
+    from ase.neighborlist import neighbor_list
+    a = at[q]; a.set_constraint(); a.pbc = [True, True, bool(at.info.get("periodic"))]
+    i, d = neighbor_list("id", a, rc); o = np.lexsort((d, i)); i, d = i[o], d[o]
+    s = np.searchsorted(i, np.arange(len(a) + 1)); F = np.full((len(a), k), rc)
+    for n in range(len(a)):
+        v = d[s[n]:s[n + 1]][:k]; F[n, :len(v)] = v
+    out = np.zeros(len(a)); sy = np.array(a.get_chemical_symbols())
+    for e in set(sy):
+        w = np.nonzero(sy == e)[0]
+        if len(w) < 6:
+            continue
+        for n in w:
+            out[n] = np.partition(np.abs(F[w] - F[n]).mean(1), 3)[3] / F[n].mean()
+    return out
+
+
+def glassy_part(at, zlo, zhi, els):
+    """Thickness (m) of the glassy part, made of a crystal's own elements els, between two heights."""
+    z = at.positions[:, 2]; q = np.nonzero(np.isin(at.get_chemical_symbols(), list(els)))[0]
+    here = (z[q] >= zlo) & (z[q] <= zhi)
+    if here.sum() < 12:
+        return 0.0
+    g = disorder(at, q) > GLASS; t = 0.0; run = 0.0
+    for x in np.arange(zlo, zhi, 0.25):
+        w = here & (np.abs(z[q] - x) < 1.6)
+        run = run + 0.25 if w.any() and g[w].mean() > 0.5 else 0.0; t = max(t, run)
+    return t * 1e-10 if t > 3.0 else 0.0                       # one rippled plane is no glass
+
+
 # ------------------------------------------------------------------ contact
 def surface_factor(s):
     """Local density of states of the outermost atom relative to the bulk. The golden rule
@@ -575,7 +610,8 @@ class Contact:
     S3: its thermal modulation at T1 and T2; mix: disordered zone; K: collective normal and
     shear stiffness (N/m^3)."""
 
-    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None, flux=None):
+    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None, flux=None, glass=()):
+        self.glass = glass                                   # [(thickness, solid)] amorphous part of a crystal
         self.s1, self.s2, self.S, self.S3, self.mix, self.Reph, self.K = s1, s2, S, S3, mix, Reph, K
         M1, M2 = s1.M, s2.M
         Mel = np.divide(M1 * M2, M1 + M2, out=np.zeros_like(W), where=(M1 + M2) > 0)
@@ -626,6 +662,9 @@ class Contact:
         if DISORDER and self.mix and self.mix[2]:
             # bonding disorder: the mixed zone conducts like a glass of the two solids
             R += self.mix[0] * 0.5 * (1 / k_min(self.s1, T) + 1 / k_min(self.s2, T))
+        done = self.mix[0] if DISORDER and self.mix and self.mix[2] else 0.0
+        for t, s in getattr(self, "glass", ()):
+            R += max(0.0, t - done) / k_min(s, T)
         return 1 / (R + (self.Reph(T) if self.Reph is not None else 0.0))
 
 
@@ -762,7 +801,8 @@ def analyse(cif_path, context, budget=None):
     for r in runs:
         if r[0] == "M":
             s, t = film_solid(at, r, probe)
-            s.disordered = film_order(at, r[3]) > 0.4 or s.name.startswith("molecular")
+            s.molecular = s.name.startswith("molecular")
+            s.disordered = s.molecular or film_order(at, r[3]) > 0.4 or float(np.median(disorder(at, r[3]))) > GLASS
         else:
             s, t = (SL if r[0] == "L" else SR), r[2] - r[1]
         s.metal = is_metallic(np.array(at.get_chemical_symbols())[r[3]])
@@ -784,6 +824,11 @@ def analyse(cif_path, context, budget=None):
             runs, solids, thick = [runs[0]] * 2, [SL, SR], thick * 2
             return SL, SR, runs, solids, thick, contacts, info, probe
     z = at.positions[:, 2]
+    if alike and not pairs and not SL.metal:
+        t = glassy_part(at, z.min() + 4, z.max() - 4, pure["L"])
+        if t > 0:
+            contacts.append(Contact(SL, SR, flux=0.5 * (SL.M + SR.M), glass=[(t, SL)])); info.append(dict(r=1.0, S=None, mix=None, glass=t))
+            return SL, SR, [runs[0]] * 2, [SL, SR], thick * 2, contacts, info, probe
     for a, b in pairs:
         planes = contact_planes(z, np.array(at.get_chemical_symbols()), runs[a], runs[b], els[a], els[b])
         A, B = solids[a], solids[b]
@@ -807,6 +852,13 @@ def analyse(cif_path, context, budget=None):
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None
         contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} and (alike or mx is None) else None))
+        # a crystal may be amorphous next to the contact (sputtered, bonded or implanted surfaces)
+        g = []
+        for k, lo, hi in ((a, runs[a][1], (runs[a][2] + runs[b][1]) / 2), (b, (runs[a][2] + runs[b][1]) / 2, runs[b][2])):
+            if runs[k][0] in pure and not solids[k].metal:
+                t = glassy_part(at, lo + (4 if k == 0 else 0), hi - (4 if k == len(runs) - 1 else 0), pure[runs[k][0]])
+                g += [(t, solids[k])] if t > 0 else []
+        contacts[-1].glass = g
         info.append(dict(z=[round(float(p), 1) for p in planes], S=S, S3=S3, bv=bv, mix=mx, K=K))
     return SL, SR, runs, solids, thick, contacts, info, probe
 
@@ -835,11 +887,11 @@ def conductance(SL, SR, solids, thick, contacts, T):
         if contacts[k - 1] is not None and contacts[k] is not None:
             inner.append(solids[k])
     R = sum(1 / c.G(T) for c in real) - sum(1 / s.G_rad(T) for s in inner)
-    # diffusive resistance of disordered films beyond the first molecular layer (0.5 nm) of
-    # each contact, which the contact conductances already contain
+    # diffusive resistance of disordered films; in molecular layers heat runs along the chains, and
+    # the first molecular layer (0.5 nm) at each contact belongs to the contact
     for s, t in zip(solids[1:-1], thick[1:-1]):
         if getattr(s, "disordered", False) and not s.metal:
-            R += max(0.0, t * 1e-10 - 1.0e-9) / k_min(s, T)
+            R += max(0.0, t * 1e-10 - (1.0e-9 if getattr(s, "molecular", True) else 0.0)) / k_min(s, T)
     return 1 / max(R, max(1 / c.G(T) for c in real))
 
 

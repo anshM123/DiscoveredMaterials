@@ -67,8 +67,13 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   bonds with the neighbour couple to its vibrations directly (interfacial electron–phonon coupling, discussed e.g. in
   arXiv:1412.2465 and arXiv:2510.27499).
 
-Layers add in the Landauer way: R = Σ 1/G_contact − Σ 1/G_rad(interior layers), plus t/κ_min for disordered films
-beyond 1 nm (the first molecular layer at each contact belongs to the contact). For a repeating file with a small unit
+Layers add in the Landauer way: R = Σ 1/G_contact − Σ 1/G_rad(interior layers), plus t/κ_min for glassy
+layers. A layer is glassy when the sorted distances of its atoms to their 14 nearest neighbours do not repeat from atom to atom (median
+deviation from the third best look-alike above 0.013 of the mean distance; crystalline non-metal films in our tests give 0 to 0.002, oxide glass
+0.018 to 0.044; the cut was placed between these groups, without using conductances). Counting bonds, as an earlier version did, does not work: a SiO₂
+glass has perfect bond numbers. The full thickness counts, also for a glassy layer made of a crystal's own elements (amorphous Si on Si, from 3 Å). In molecular layers heat runs
+along the chains, and the first 0.5 nm at each contact are taken as part of the contact; without that allowance the Ti and Ni ratios of the
+public polymer stacks would be smaller. For a repeating file with a small unit
 cell coherent with both crystals, the flux of the superlattice's own Bloch phonons (k_∥ conserved) is computed as well
 and the larger value is used. A crystal with no interface returns its ballistic conductance. Below 15 K the Debye limit is
 used.
@@ -121,8 +126,9 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Al/diamond, clean / O-terminated | up to ~230 / 180–230 | 186 / 201 [289 / 254] | 148 / 148 |
 | Al/diamond, H-terminated, metal at the MACE + D3 distance / at the MACE distance (0.47 Å further) | 23–54 | 20 / 2 [14] | 148 |
 | Au/Si, clean contact | – | 195 [179] | 166 |
-| Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 33 [31] | 38 |
-| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 74 / 182 / 232 [69 / 147 / 187] | 147 at 300 K |
+| Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 32 [31] | 38 |
+| Si/diamond with amorphous Si, 0.98 / 4.88 nm (thickness set in the formula, contact from a cell with 0.5 nm; (111) here, (100) measured) | 201 ± 54 / 70 | 254 / 132 | – |
+| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 3) [69 / 147 / 187] | 147 at 300 K |
 | Pt/Si, clean contact | 80–150 | 270 [276] | 236 |
 | Al/Si with 1 nm Ta, clean contact | 70 (250 without) | 235 (355 without) | 231 |
 | 3C-SiC(111)/Si(111) (new) | 620 grown, 293 bonded and annealed (4H-SiC) | 451 | 478 |

@@ -465,3 +465,17 @@ monolayer ratio, and Al/H/diamond under the looser reading.
 Clean Pt/diamond is 64 in the model and 145 measured. Tested: (a) dropping the bond-elastic term from the energy-exchange odds gives only 77 for Pt, 35 for Au,
 23 for Pb, and 490 for Al/Si(111) (355 now; 250 to 380 published), not adopted; (b) classical dynamics with a potential fitted to MACE forces: 56 +- 10 at 75 K (model, classical
 statistics: 56), 28 +- 6 at 300 K (model: 73). No sign of a missing vibrational channel. See `md_check/README.md`.
+
+### Glassy layers were read as crystals (28 Dec 2026, model changed)
+
+Found while looking at Al/native oxide/Si, which is measured in the same paper as two public tests: the a-SiO2 film was labelled ordered, because disorder was
+judged by the spread of the bond numbers, and SiO2 glass has perfect bond numbers. A glassy layer of a crystal's own element (a-Si between Si and diamond)
+was not seen at all. Now: disorder from the neighbour distances (`disorder`, `glassy_part`), full thickness / k_min for glass, the 1 nm allowance only for molecular layers.
+No constant was chosen on conductances; the cut (0.013) lies between crystalline non-metal films (0 to 0.002) and oxide glasses (0.018 to 0.044). 0 false alarms on 92 crystalline or public structures.
+
+| 300 K unless noted | before | after | published |
+|---|---|---|---|
+| Al/a-SiO2 1.3 nm/Si, 100, 210, 300 K | 74, 182, 232 | 55, 147, 193 | 72, 124, 138 |
+| Au/a-SiO2/Si | 33 | 32 | 43 |
+| diamond/a-Si/Si, 0.98 and 4.88 nm | 332, 332 | 254, 132 | 201, 70 |
+| Si with a glassy slab of 0, 8, 16 A | 976, 976, 976 | 976, 517, 391 | - |

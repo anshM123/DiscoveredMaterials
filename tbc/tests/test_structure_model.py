@@ -229,3 +229,32 @@ def test_single_graphene_sheet_is_a_layer():
     at = lo + s + up; at.set_cell([10.701, 10.701, up.positions[:, 2].max() + 20])
     assert [r[0] for r in m.segment(at, bulk("C", "diamond", a=3.567, cubic=True), bulk("Cu", "fcc", a=3.567, cubic=True))[0]] == ["L", "M", "R"]
     assert m.free_sheets(g.repeat((3, 3, 2))).all() and not m.free_sheets(lo).any()
+
+
+def _slab_with_glass(t):
+    """Si crystal whose middle t Angstrom are strongly displaced."""
+    from ase.build import bulk
+    a = bulk("Si", cubic=True).repeat((3, 3, 7)); z = a.positions[:, 2]; mid = z.mean()
+    q = np.abs(z - mid) < t / 2; a.positions[q] += np.random.default_rng(0).normal(size=(q.sum(), 3)) * 0.45
+    return a
+
+
+def test_glass_is_told_from_crystal():
+    a = _slab_with_glass(0.0); every = np.arange(len(a))
+    assert np.median(m.disorder(a, every)) < 0.5 * m.GLASS
+    z = a.positions[:, 2]
+    assert m.glassy_part(a, z.min(), z.max(), {"Si"}) == 0.0
+    b = _slab_with_glass(12.0); t = m.glassy_part(b, z.min(), z.max(), {"Si"}) * 1e10
+    assert 8.0 < t < 16.0
+
+
+def test_glass_adds_its_full_thickness_and_molecules_do_not():
+    s = m.debye_solid(5e28, 28.0, 8000.0, 5000.0, "a"); f = m.debye_solid(6e28, 20.0, 5000.0, 4000.0, "film")
+    c = [m.Contact(s, f), m.Contact(f, s)]
+    for x in (s, f):
+        x.metal = False; x.element = "Si"
+    f.disordered = False; f.molecular = False; R = lambda: 1 / m.conductance(s, s, [s, f, s], [20.0, 10.0, 20.0], c, 300.0)
+    r0 = R(); f.disordered = True; r1 = R(); f.molecular = True; r2 = R()
+    assert abs((r1 - r0) * m.k_min(f, 300.0) - 1e-9) < 1e-12 and r2 == r0
+    g = m.Contact(s, s, glass=[(2e-9, s)])
+    assert abs((1 / g.G(300.0) - 1 / m.Contact(s, s).G(300.0)) * m.k_min(s, 300.0) - 2e-9) < 1e-12
