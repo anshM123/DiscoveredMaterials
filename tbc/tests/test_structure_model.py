@@ -5,6 +5,7 @@ import sys
 
 import numpy as np
 import pytest
+from ase import Atoms
 from ase.build import bulk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -287,3 +288,51 @@ def test_ordered_compound_of_shared_elements_is_a_layer_and_an_alloy_is_not():
     w = (z > 10 + 4 * 5.21) & (z < 10 + 4 * 5.21 + 3 * 5.08)
     s.positions[w] += np.random.default_rng(1).normal(size=(w.sum(), 3)) * 0.2
     assert zone(s)[2]
+
+
+def test_pure_film_of_a_shared_element_is_a_layer():
+    """Ti between TiC and diamond, Al between AlN and Si: the film holds no foreign element, and
+    its plane next to the other crystal bonds to it."""
+    tic = bulk("TiC", "rocksalt", a=4.33, cubic=True)
+    c = bulk("C", cubic=True); c.set_cell([4.33, 4.33, 3.567], scale_atoms=True)
+    ti = bulk("Ti", "fcc", a=4.1, cubic=True); ti.set_cell([4.33, 4.33, 4.1], scale_atoms=True)
+    kinds = lambda a, l, r: [str(x[0]) for x in m.segment(a, l, r)[0]]
+    s = _coherent_stack([(tic, 4), (ti, 3), (c, 5)])
+    assert kinds(s, tic, c) == ["L", "M", "R"]
+    assert kinds(_coherent_stack([(c, 5), (ti, 3), (tic, 4)]), c, tic) == ["L", "M", "R"]
+    assert kinds(_coherent_stack([(tic, 4), (c, 5)]), tic, c) == ["L", "R"]
+    # the element is one of the two crystals itself: part of that crystal, not a layer
+    assert kinds(_coherent_stack([(tic, 4), (ti, 4)]), tic, ti) == ["L", "R"]
+
+
+def _sic(stacking):
+    """SiC from its stacking sequence of Si-C bilayers."""
+    a, h = 3.08, 2.518; at = {"A": (0, 0), "B": (a / 2, a / 12 ** 0.5), "C": (0, a / 3 ** 0.5)}; p, e = [], []
+    for k, s in enumerate(stacking):
+        for el, dz in (("Si", 0.0), ("C", 1.888)):
+            for x, y in ((0, 0), (a / 2, a * 3 ** 0.5 / 2)):
+                p.append((x + at[s][0], y + at[s][1], k * h + dz)); e.append(el)
+    s = Atoms(e, positions=p, cell=[a, a * 3 ** 0.5, len(stacking) * h], pbc=True); s.wrap(); return s
+
+
+def test_polytypes_are_two_crystals():
+    c3, h4 = "ABC", "ABCB"
+    for l, r in ((c3, h4), (h4, c3)):
+        s = _coherent_stack([(_sic(l * (12 // len(l))), 1), (_sic(r * (12 // len(r))), 1)])
+        s.positions += np.random.default_rng(0).normal(size=s.positions.shape) * 0.02
+        fin = m.segment(s, _sic(l), _sic(r))[0]
+        assert [str(x[0]) for x in fin] == ["L", "R"] \
+            and abs(fin[0][2] - (10 + 12 * 2.518)) < 7   # the last planes of 4H fit both crystals
+
+
+def test_stacked_films_are_separate_layers():
+    """TiC | Ti between diamond and Cu, oxide | Ti: two films; one compound stays one."""
+    def cube(name, st, a, c=None):
+        q = bulk(name, st, a=a, cubic=True); q.set_cell([4.0, 4.0, c or a], scale_atoms=True); return q
+    dia, tic, ti, cu = cube("C", "diamond", 3.567), cube("TiC", "rocksalt", 4.33), cube("Ti", "fcc", 4.1), cube("Cu", "fcc", 3.61)
+    mgo, si = cube("MgO", "rocksalt", 4.2), cube("Si", "diamond", 5.43)
+    kinds = lambda parts, l, r: [str(x[0]) for x in m.segment(_coherent_stack(parts), l, r)[0]]
+    assert kinds([(dia, 5), (tic, 2), (ti, 2), (cu, 4)], dia, cu) == ["L", "M", "M", "R"]
+    assert kinds([(si, 4), (mgo, 2), (ti, 2), (cu, 4)], si, cu) == ["L", "M", "M", "R"]
+    assert kinds([(si, 4), (mgo, 3), (cu, 4)], si, cu) == ["L", "M", "R"]
+    assert kinds([(dia, 5), (tic, 3), (cu, 4)], dia, cu) == ["L", "M", "R"]

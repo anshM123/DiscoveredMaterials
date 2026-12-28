@@ -53,14 +53,18 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   data in view: with the rule applied to Cu/diamond the TiC ratio would be about 2.3 and fail the public test.
 * **Mixed zones.** From the concentration profile: Tamura mass-disorder scattering, and, if the coordination in the zone is
   disordered or the zone is a glass (section 2, end), the minimum thermal conductivity (Cahill–Watson–Pohl) over its thickness.
-* **Compound layers of shared elements** (AlN between Al and GaN, SiC between Si and diamond). A zone thicker than 4 Å is a layer of its own if
-  each of its elements has one dominant bonding environment (60% of the atoms or more) and at least one of these is absent from both crystals. Random alloys stay mixed zones.
+* **Layers made of shared elements.** A zone thicker than 4 Å that holds only elements of the two crystals is a layer of its own in two cases.
+  *Compound* (AlN between Al and GaN, SiC between Si and diamond): each of its elements has one dominant set of bonds to other elements (60% of the
+  atoms or more), and at least one of these environments is absent from both crystals. *Pure film* (Ti between TiC and diamond, Al between AlN and Si): an element that the
+  crystals only contain bonded to other elements, here mostly without such bonds. Random alloys and reconstructed contacts stay mixed zones.
+* **Stacked films** (TiC | Ti, oxide | metal, Ti | Pt). An interlayer is divided at the height that best separates two compositions if they
+  differ by more than 35% within 4 Å of it; a gradient is not divided.
 * **Unbonded sheets** (graphene, h-BN between two solids). A film whose atomic sheets share no bonds is a stack held by weak
   forces, also when it is a single sheet or shares an element with a crystal (graphene on diamond): along c a chain with the normal and shear stiffness that MACE gives between the sheets, in the plane bending and
   sound waves scaled to the MACE mean square frequencies. With the literature elastic constants of graphite it returns its sound
   speeds along c within 5% (unit test).
 * **Grain boundaries and alloys.** If both crystal files hold the same crystal in two orientations, atoms are assigned to a side by
-  the directions of their bonds, and the boundary is a contact like any other (diffuse limit; for a boundary coherent in the
+  the directions of their bonds (in polytypes such as 3C | 4H SiC, sites that occur in both go with their surroundings), and the boundary is a contact like any other (diffuse limit; for a boundary coherent in the
   plane, e.g. a twin, the flux with k_∥ conserved if larger). Foreign atoms dissolved in a cell with no interface scatter by
   their mass (Tamura's rate); strain and bond disorder of the alloy are left out.
 * **Electrons.** Metal layers in contact form one block. The electron–phonon step of a metal block (Majumdar–Reddy

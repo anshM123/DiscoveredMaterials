@@ -181,10 +181,23 @@ def _turned(at, left, right, tol=0.6):
             out.append(min(v) if v else 9.0)
         return np.array(out)
     l, r = _bond_vectors(left), _bond_vectors(right)
-    if np.mean(far(r, l) > 0.3) < 0.5:
+    if max(np.mean(far(r, l) > 0.3), np.mean(far(l, r) > 0.3)) < 0.3:   # either may contain the other's sites
         return None
     a = _bond_vectors(at); dl, dr = far(a, l), far(a, r)
-    return np.where(np.minimum(dl, dr) > tol, "M", np.where(dl <= dr, "L", "R"))
+    lb = np.where(np.minimum(dl, dr) > tol, "M", np.where(dl <= dr, "L", "R"))
+    # polytypes (3C | 4H SiC) share some of their sites: such atoms fit both crystals and belong
+    # to the one whose own sites are found within the next planes
+    both = (np.abs(dl - dr) < 0.3) & (lb != "M")
+    if both.any():
+        z = at.positions[:, 2]; c = at.cell[2, 2]
+        own = {k: z[(lb == k) & ~both] for k in "LR"}
+        def near(k):
+            d = np.abs(z[both][:, None] - own[k][None]) if len(own[k]) else np.full((both.sum(), 1), 1e3)
+            return (np.minimum(d, c - d) if at.info.get("periodic") and len(own[k]) else d).min(1)
+        nl, nr = near("L"), near("R"); few = {k: len(own[k]) < 0.02 * len(at) for k in "LR"}
+        # a crystal without sites of its own is where those of the other one are missing
+        lb[both] = np.where(nr < 5.5, "R", "L") if few["L"] else np.where(nl < 5.5, "L", "R") if few["R"] else np.where(nl <= nr, "L", "R")
+    return lb
 
 
 def free_sheets(at, tmax=5.0):
@@ -224,19 +237,29 @@ def segment(at, left, right):
     return (f2, l2) if {"L", "R"} <= {r[0] for r in f2} else (fin, lb)
 
 
-def own_compound(sy, env, q, ref):
-    """True if the atoms q, all of elements of the two crystals, form an ordered compound of their
-    own (SiC between Si and diamond, AlN between Al and GaN): two or more elements, each with one
-    dominant bonding environment that neither crystal contains. In a random alloy or a
-    reconstructed contact the environments vary from atom to atom."""
-    good = 0; els = [e for e in sorted(set(sy[q])) if (sy[q] == e).sum() > 0.1 * len(q)]
-    for e in els:
-        c = Counter(map(tuple, np.round(env[q[sy[q] == e]]).astype(int))); top, n = c.most_common(1)[0]
-        if n < 0.6 * sum(c.values()):
+def own_film(sy, env, q, ref, els):
+    """True if the atoms q, all of elements of the two crystals, are a layer of their own.
+    Compound (SiC between Si and diamond, AlN between Al and GaN): each element has one dominant
+    bonding environment, and neither crystal contains it for at least one of them. In a random
+    alloy or a reconstructed contact the environments vary from atom to atom.
+    Pure film (Ti between TiC and diamond): an element that the crystals only contain bonded to
+    other elements, here without such bonds."""
+    good = 0; here = [e for e in sorted(set(sy[q])) if (sy[q] == e).sum() > 0.1 * len(q)]
+    refs = {e: [x for k in ref for x in ref[k].get(els.index(e), [])] for e in here}
+    if len(here) == 1:
+        e, = here; other = np.arange(len(els)) != els.index(e)
+        return bool(refs[e]) and all(x[other].any() for x in refs[e]) and np.mean(env[q][:, other].any(1)) < 0.5
+    for e in here:
+        # order is judged on the bonds to other elements: the longer contacts between like atoms lie
+        # near the cutoff and come and go with strain
+        x = np.round(env[q[sy[q] == e]]).astype(int); y = np.where(np.arange(len(els)) == els.index(e), 0, x)
+        c = Counter(map(tuple, y)); top, n = c.most_common(1)[0]
+        if n < 0.6 * len(y) or not any(top):
             return False
-        near = [np.abs(np.array(top) - x).sum() / max(x.sum(), 1) for k in ref for x in ref[k].get(e, [])]
+        top = Counter(map(tuple, x[(y == top).all(1)])).most_common(1)[0][0]
+        near = [np.abs(np.array(top) - x).sum() / max(x.sum(), 1) for x in refs[e]]
         good += not near or min(near) > 0.45
-    return len(els) > 1 and good > 0
+    return good > 0
 
 
 def _segment(at, left, right, by_element=False):
@@ -255,7 +278,11 @@ def _segment(at, left, right, by_element=False):
         for s, es in ref[k].items():
             q = lab == s
             if q.any():
-                out[q] = np.min([np.abs(env[q] - r).sum(1) / max(r.sum(), 1) for r in es], axis=0)
+                # an atom that has lost every bond to another element of the crystal is not part of it
+                # (Ti metal beside TiC), however many of its like neighbours are in place
+                other = np.arange(len(els)) != s
+                out[q] = np.min([np.where(((r > 0) & other & (env[q] == 0)).any(1), 9.0,
+                                          np.abs(env[q] - r).sum(1) / max(r.sum(), 1)) for r in es], axis=0)
         return out
     dL, dR = dist("L"), dist("R"); z = at.positions[:, 2]
     same = left.get_chemical_formula(empirical=True) == right.get_chemical_formula(empirical=True)
@@ -297,8 +324,10 @@ def _segment(at, left, right, by_element=False):
     # an M run made of the neighbouring crystals' own elements and thinner than two
     # atomic planes is the reconstructed contact itself, not a layer
     Ls, Rs = set(left.get_chemical_symbols()), set(right.get_chemical_symbols())
-    out = []
+    out, absorbed = [], set()
     for k, (p, a, b) in enumerate(runs):
+        if k in absorbed:
+            continue
         q = np.nonzero((z >= a - 0.13) & (z < b + 0.13))[0]
         if p == "M" and free[q].any():                       # a sheet, however thin
             f = z[q[free[q]]]; q = q[free[q]]; out.append([p, f.min() - 0.2, f.max() + 0.2, q]); continue
@@ -308,8 +337,18 @@ def _segment(at, left, right, by_element=False):
             heavy = [x for x in s if x != "H"]
             own = not foreign
             if own and b - a > 4.0 and set(s) <= Ls | Rs:
-                f = z[q]; core = q[(f > a + 0.8) & (f < b - 0.8)]
-                if len(core) >= 6 and own_compound(np.array(at.get_chemical_symbols()), env, core, ref):
+                f = z[q]; core = q[(f > a + 2.2) & (f < b - 2.2)]   # the end planes bond to the neighbours
+                if len(core) < 6 or core.size < 0.25 * q.size:
+                    core = q[(f > a + 0.8) & (f < b - 0.8)]
+                if len(core) >= 6 and own_film(np.array(at.get_chemical_symbols()), env, core, ref, els):
+                    # its plane bonded to the next crystal can look like a plane of the other one
+                    if out and k > 1 and out[-1][0] != "M" and out[-1][2] - out[-1][1] < 2.5:
+                        r = out.pop(); a, q = r[1], np.concatenate([r[3], q])
+                    if k < len(runs) - 2 and runs[k + 1][0] != "M" and runs[k + 1][2] - runs[k + 1][1] < 2.5:
+                        b = runs[k + 1][2]; q = np.nonzero((z >= a - 0.13) & (z < b + 0.13))[0]; absorbed.add(k + 1)
+                    e = Counter(np.array(at.get_chemical_symbols())[core]).most_common(1)[0]
+                    if e[1] > 0.9 * len(core):               # a pure film ends at its own last plane
+                        q = q[np.array(at.get_chemical_symbols())[q] == e[0]]; a, b = max(a, z[q].min() - 0.2), min(b, z[q].max() + 0.2)
                     out.append([p, a, b, q]); continue
             if (own and not same) or (own and b - a < 2.0):
                 continue                                     # intermixed / reconstructed contact
@@ -330,7 +369,8 @@ def _segment(at, left, right, by_element=False):
             merged.append(r)
     fin = []
     for r in merged:
-        fin.extend(_split_film(at, r) if r[0] == "M" else [r])
+        own = set(np.array(at.get_chemical_symbols())[r[3]]) <= Ls | Rs   # one layer, found above
+        fin.extend(_split_film(at, r) if r[0] == "M" and not own else [r])
     return fin, lb
 
 
@@ -347,14 +387,39 @@ def sheets(at, q):
     return cuts, not out.any()
 
 
+def _split_inorganic(at, run, tmin=2.0, h=4.0, dmin=0.35):
+    """Two inorganic films on each other (SiO2 | Ti, TiC | Ti, Ti | Pt): cut at the height that
+    best separates two compositions, if they differ by more than dmin (half the summed difference
+    of the element fractions) within h of the cut, i.e. abruptly and not as a gradient."""
+    p, a, b, q = run; z = at.positions[q, 2]; sy = np.array(at.get_chemical_symbols())[q]
+    es = sorted(set(sy) - {"H"})
+    if len(es) < 2:
+        return [run]
+    n = np.array([sy == e for e in es], float)
+    ent = lambda w: -sum(x * np.log(x / w.sum()) for x in w if x > 0)
+    best = (0.0, None)
+    for x in np.arange(z.min() + tmin, z.max() - tmin + 1e-6, 0.25):
+        lo, hi = z <= x, z > x
+        if min(n[:, lo].sum(), n[:, hi].sum()) < 6 or np.abs(z - x).min() < 0.1:
+            continue
+        gain = ent(n.sum(1)) - ent(n[:, lo].sum(1)) - ent(n[:, hi].sum(1))
+        u, v = (n[:, lo & (z > x - h)].sum(1), n[:, hi & (z < x + h)].sum(1))
+        if min(u.sum(), v.sum()) > 0 and 0.5 * np.abs(u / u.sum() - v / v.sum()).sum() > dmin and gain > best[0]:
+            best = (gain, x)
+    if best[1] is None:
+        return [run]
+    x = best[1]; lo = z <= x
+    return _split_inorganic(at, [p, a, x, q[lo]]) + _split_inorganic(at, [p, x, b, q[~lo]])
+
+
 def _split_film(at, run):
-    """Split an interlayer where its composition changes (e.g. polymer | metal film)."""
+    """Split an interlayer where its composition changes: polymer | metal film, oxide | metal film."""
     p, a, b, q = run
     z = at.positions[q, 2]; sy = np.array(at.get_chemical_symbols())[q]
-    org = np.isin(sy, list(ORGANIC)); has_cn = np.isin(sy, ["C"]).sum() > 0.15 * max(1, (sy != "H").sum())
+    org = np.isin(sy, list(ORGANIC)); has_cn = (sy == "C").sum() > 0.15 * max(1, (sy != "H").sum()) and (sy == "H").any()
     kind = np.where(org & has_cn, "org", "inorg")
     if len(set(kind)) == 1:
-        return [["M", a, b, q]]
+        return [["M", a, b, q]] if has_cn else _split_inorganic(at, run)
     ko = np.median(z[kind == "org"]); ki = np.median(z[kind == "inorg"])
     lo, hi = ("org", "inorg") if ko < ki else ("inorg", "org")
     c = np.unique(z); w = [((kind == lo) & (z > x)).sum() + ((kind == hi) & (z <= x)).sum() for x in c]
@@ -362,7 +427,10 @@ def _split_film(at, run):
     lo_q, hi_q = q[z <= x], q[z > x]
     if min((x - a), (b - x)) < 0.9 or not len(lo_q) or not len(hi_q):
         return [["M", a, b, q]]
-    return [["M", a, x, lo_q], ["M", x, b, hi_q]]
+    out = []
+    for k, r in ((lo, ["M", a, x, lo_q]), (hi, ["M", x, b, hi_q])):
+        out += _split_inorganic(at, r) if k == "inorg" else [r]
+    return out
 
 
 # ------------------------------------------------------------------ MACE probe

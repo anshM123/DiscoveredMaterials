@@ -486,3 +486,16 @@ A 1.5 nm AlN layer between Al and GaN was read as one blurred Al/GaN contact, cu
 zone is a layer if its bonding environments repeat (`own_compound`). Al/AlN/GaN at 300 K: 314 before, 204 now (no measurement to compare with). Mixed zones are
 also tested for glass: relaxed SiGe, AlGaN, AlSi alloys score 0.002 to 0.004 against the cut at 0.013.
 None of the 18 public and about 85 other test structures is read differently, so the public results cannot change.
+
+### More layers that were misread (28 Dec 2026, model changed)
+
+25 layered stacks were built (most of them not relaxed, to test the reading only). Misread before, correct now:
+- pure films of a shared element: Ti between TiC and diamond, TiN and MgO, TiC and Cu; Al between AlN and Si; Si between SiC and Al (`own_film`, which replaces `own_compound`);
+- thin TiC between Ti and diamond: judged now by the bonds to other elements and by the inner planes;
+- stacked films: TiC | Ti between diamond and Cu, Ti | Pt between Si and Au were one averaged film (`_split_inorganic`);
+- carbon counted as organic in films without H, so a carbide film could be cut in two;
+- polytypes: 3C | 4H SiC was read as 12 slices, 4H | 3C as one perfect crystal (1584 MW/m2K at 300 K); now one boundary, 1138 and 1151 for the two orders.
+`own_compound` also had a bug: its test that an environment is absent from both crystals looked up symbols in a table keyed by number and always passed. Fixed.
+151 stored structures, the 18 public ones among them, are read as before. No measured conductance was used, and there is none here to compare with.
+Not adopted: electrons carrying heat across metal | TiC contacts. With it the public TiC ratio would be about 4 (1.48 measured).
+Known gap: diamond/Ti/TiC gives 52 because the Ti | TiC joint of our test structure is stretched (2.74 A); not a prediction for a real stack.
