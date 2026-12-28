@@ -519,3 +519,6 @@ that is how the double counting was noticed. The rule was fixed before Ag, Cu, C
 
 No measured value used for: Ni 390, Mo 303, Ti 326 (molecular dynamics of a sharp Si/Ti contact, arXiv:2511.16646: about 430).
 Cost: Au on S- against CH3-terminated monolayers goes from x1.64 to x1.32 (about x2 measured). Oxide, sapphire (Au 50, Al 371) and diamond contacts do not move at 300 K.
+
+Silicides on Si(111), run after the rule was fixed (arXiv:1609.01776 for the measured values): PtSi 210 (about 170), NiSi 300 (about 400), NiSi2 425 (about 480). They contain no
+elemental metal, so the electron step does not enter. A first PtSi/Si value of 164 was thrown away: the crystal had been built with swapped coordinates and relaxed to a wrong cell.

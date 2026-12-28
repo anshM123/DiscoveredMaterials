@@ -149,7 +149,9 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (wafer with native oxide likely) | 32 [31] | 38 |
 | Si/diamond with amorphous Si, 0.98 / 4.88 nm (thickness set in the formula, contact from a cell with 0.5 nm; (111) here, (100) measured) | 201 ± 54 / 70 | 254 / 132 | – |
 | Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 4) [69 / 147 / 187] | 147 at 300 K |
-| Pt/Si, clean contact | 80–150 | 270 [276] | 236 |
+| Pt/Si, sharp contact (real Pt/Si contacts react to silicide) | 80–150 | 270 [276] | 236 |
+| PtSi/Si(111) (4% strain in our cell), NiSi/Si(111) (computed after the rule was fixed; arXiv:1609.01776) | ≈170, ≈400 | 210, 300 | 266, 362 |
+| NiSi₂/Si(111) (computed after the rule was fixed) | ~480 | 425 | 442 |
 | Al/Si with 1 nm Ta, clean contact | 70 (250 without) | 235 (355 without) | 231 |
 | 3C-SiC(111)/Si(111) (new) | 620 grown, 293 bonded and annealed (4H-SiC) | 451 | 478 |
 | CoSi₂/Si(100) | ~480 | 412 | 444 |
@@ -165,7 +167,7 @@ whether energy-exchanging transfer is underestimated, with classical molecular d
 56 ± 10 at 75 K (model with classical statistics 56) and 28 ± 6 at 300 K (model 73). The runs are short and noisy, but they give no sign of a missing vibrational channel, so
 the equations were left alone; the cause of the difference from the measured samples is open; oxygen on the surface does not explain it (Pt/O/diamond 25, Au/O/diamond 13, but Pb/O/diamond 78). Molecular dynamics with a
 trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). On clean silicon the five metals of one
-measured series are within 28% (earlier versions of this file compared Au/Si with 43, which very likely belongs to an oxidised wafer). **Al on oxidised silicon is too high** at room temperature, and Pt/Si is too high. **The bonded against unbonded
+measured series are within 28% (earlier versions of this file compared Au/Si with 43, which very likely belongs to an oxidised wafer). **Al on oxidised silicon is too high** at room temperature, and sharp Pt/Si is too high (PtSi/Si, which forms in reality, is 24% high). **The bonded against unbonded
 monolayer contrast is too small**: the electron step limits both contacts, and our molecular layers conduct too well. Contacts held only by van der Waals forces depend strongly on the supplied
 distance (H-terminated diamond: a factor 10 for 0.47 Å). For epitaxial non-metal pairs the mean deviation from the three published nitride values is 25% (DMM 41%).
 
