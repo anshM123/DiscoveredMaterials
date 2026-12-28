@@ -1,0 +1,19 @@
+# Direct molecular dynamics of clean Pt/diamond and Pb/diamond
+
+Question: does clean Pt/diamond carry much more heat than the model says, through energy-exchanging (anharmonic) transfer?
+A stand-in potential (linear in its parameters, `sur2.py`) is fitted to MACE-OMAT-0 forces on the contact, including snapshots of its own
+dynamics (`sample.py`, `active2.py`, `fit2.py`), and used for classical dynamics between two thermostats (`nemd3.py`). No measured value enters.
+`results.txt` has every completed run of the final potential, `ctrl.py` the comparison of the contact coupling with MACE.
+Files not kept here: the snapshot sets of the later training rounds (regenerate with `active2.py`).
+
+G in MW m^-2 K^-1 (from the temperature step; mean and standard error over runs, half with the heat flow reversed):
+
+| contact | dynamics | model, classical statistics | model, quantum | published |
+|---|---|---|---|---|
+| Pt/diamond 75 K | 56 +- 10 (4 runs) | 56 | 23 | |
+| Pt/diamond 300 K | 28 +- 6 (4 runs, 2 with a 4 times larger area) | 73 | 64 | 145 |
+| Pb/diamond 300 K | 3 and 18 (2 runs) | 23 | 20 | 30 |
+
+Limits: short runs (45-80 ps), noisy; 9 metal layers and 5 diamond bilayers; force errors of the potential at the contact 13-20%; its thermal modulation of the
+coupling is larger than that of MACE (0.11 against 0.06 of the coupling for Pt, 0.30 against 0.09 for Pb); a wall at 0.28 A on the carbon
+displacements was touched in up to 0.7% of the steps. The fall from 75 to 300 K is not understood. An earlier potential was unstable at 300 K and gave 59 and 46 at 75 K.

@@ -132,8 +132,10 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Au on an alkyl monolayer, S- against CH₃-terminated | ~×2 | 146 against 89 (×1.64) [×1.35] | 122 against 124 |
 
 What this shows: the model responds to termination and bonding, which the DMM cannot (H against O on diamond, bonded against unbonded
-monolayers). **Heavy metals on bare diamond are too low** (Pt by a factor 2.3; Pb and Au by about 1.5 to 1.8), although above the DMM: the
-energy-exchanging transfer is underestimated there; oxygen on the surface does not explain it (Pt/O/diamond 25, Au/O/diamond 13, but Pb/O/diamond 78). Molecular dynamics with a
+monolayers). **Heavy metals on bare diamond are below the measurements** (Pt by a factor 2.3; Pb and Au by about 1.5 to 1.8), although above the DMM. We tested
+whether energy-exchanging transfer is underestimated, with classical molecular dynamics of clean Pt/diamond using a potential fitted to MACE forces (`tbc/md_check`):
+56 ± 10 at 75 K (model with classical statistics 56) and 28 ± 6 at 300 K (model 73). The runs are short and noisy, but they give no sign of a missing vibrational channel, so
+the equations were left alone; the cause of the difference from the measured samples is open; oxygen on the surface does not explain it (Pt/O/diamond 25, Au/O/diamond 13, but Pb/O/diamond 78). Molecular dynamics with a
 trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). **Metals on clean silicon are too
 high**, like the DMM, and Al on oxidised silicon is too high at room temperature. Contacts held only by van der Waals forces depend strongly on the supplied
 distance (H-terminated diamond: a factor 10 for 0.47 Å). For epitaxial non-metal pairs the mean deviation from the three published nitride values is 25% (DMM 41%).
@@ -155,7 +157,7 @@ with 30% removed: 78 → 40.
 Harmonic crystals plus a perturbative inelastic term (crystals that are unstable without thermal motion, e.g. cubic CaTiO₃, keep only
 their stable modes, with a Debye sound velocity from their mean square frequency); MACE-OMAT-0 has almost no shear stiffness between
 van der Waals sheets; no atomistic wave treatment of single interfaces (diffuse
-scattering assumed); energy exchange at heavy metal/diamond contacts underestimated; polymers described by one pair of sound velocities, and their atoms are given the thermal amplitude of that Debye solid, which
+scattering assumed); heavy metal/diamond contacts below the measured values, cause open; polymers described by one pair of sound velocities, and their atoms are given the thermal amplitude of that Debye solid, which
 exaggerates how much molecular bonds are modulated: with the smaller amplitudes that MACE gives for the atoms in their own bonds the
 Au/Ti and Au/Ni stacks come out at 129 and 121 (measured 115, 139), but Au alone at 91 (59) and the ratios fall to 1.43 and 1.33, below
 the public threshold. We kept the version that passes and report this as an open weakness; sampling noise of the modulated coupling about ±15%.

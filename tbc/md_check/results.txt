@@ -1,0 +1,12 @@
+RES Pb seed 0 T 300 J 4.012e+08 Qm 0.20 Qc -0.22 eV | wall touched 0.00% of steps | G_bath 3  G_jump 3 | T diamond [220. 221. 222. 224. 219. 219.] metal [358. 368. 367. 360. 364. 375. 381. 376. 370. 382.]
+RES Pb seed 1 T 300 J 2.433e+09 Qm -1.37 Qc 1.14 eV | wall touched 0.08% of steps | G_bath 16  G_jump 18 | T diamond [366. 369. 367. 369. 369. 370.] metal [231. 238. 226. 228. 223. 228. 220. 227. 227. 222.]
+RES Pt seed 0 T 300 J 4.898e+09 Qm 1.92 Qc -1.32 eV | wall touched 0.30% of steps | G_bath 33  G_jump 37 | T diamond [222. 222. 223. 223. 227. 224.] metal [350. 354. 359. 360. 359. 367. 375. 377. 373.]
+RES Pt seed 1 T 300 J 3.287e+09 Qm -2.01 Qc 0.16 eV | wall touched 0.68% of steps | G_bath 22  G_jump 25 | T diamond [364. 364. 365. 373. 368. 367.] metal [244. 233. 236. 235. 229. 226. 224. 225. 228.]
+RES Pt seed 0 T 75 J 2.188e+09 Qm 0.58 Qc -0.50 eV | wall touched 0.00% of steps | G_bath 58  G_jump 58 | T diamond [56. 55. 56. 56. 58. 57.] metal [86. 91. 96. 95. 92. 96. 95. 95. 93.]
+RES Pt seed 1 T 75 J 2.013e+09 Qm -0.34 Qc 0.66 eV | wall touched 0.00% of steps | G_bath 54  G_jump 63 | T diamond [91. 92. 92. 92. 91. 92.] metal [66. 61. 61. 57. 57. 57. 56. 57. 57.]
+RES Pt seed 2 T 75 J 2.670e+09 Qm 0.82 Qc -0.50 eV | wall touched 0.00% of steps | G_bath 71  G_jump 76 | T diamond [55. 55. 55. 55. 55. 56.] metal [88. 89. 91. 93. 96. 95. 93. 95. 96.]
+RES Pt seed 3 T 75 J 9.632e+08 Qm -0.38 Qc 0.10 eV | wall touched 0.00% of steps | G_bath 26  G_jump 27 | T diamond [91. 92. 91. 92. 92. 93.] metal [58. 55. 56. 56. 57. 54. 57. 57. 57.]
+RES Pt seed 0 T 300 J 1.824e+09 Qm 0.84 Qc -1.87 eV | wall touched 0.69% of steps | G_bath 12  G_jump 12 | T diamond [219. 220. 220. 220. 220. 220.] metal [374. 369. 371. 368. 370. 376. 372. 378. 380.]
+RES Pt seed 1 T 300 J 5.295e+09 Qm -2.22 Qc 5.64 eV | wall touched 0.02% of steps | G_bath 35  G_jump 37 | T diamond [368. 369. 369. 370. 368. 369.] metal [234. 231. 223. 229. 226. 227. 225. 224. 224.]
+CTRL Pb: coupling stand-in/MACE 1.02 (correlation 0.75); modulation/coupling MACE 0.09 stand-in 0.30
+CTRL Pt: coupling stand-in/MACE 1.12 (correlation 0.88); modulation/coupling MACE 0.06 stand-in 0.11

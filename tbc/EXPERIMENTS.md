@@ -459,3 +459,9 @@ Pt/sapphire 58, Al/H/Si 48; O-terminated diamond with Pt, Au, Pb 25, 13, 78; Au/
 Scorecard (28 checks, tolerances set by us before the rebuild): 22 with the wrong cuts; 20 with the correct ones, or 21 if 20 against the
 range 23-54 for Al/H/diamond is counted as a pass. Lost: Au/diamond, Pt/diamond, the Pb/diamond temperature rise; gained: the strict
 monolayer ratio, and Al/H/diamond under the looser reading.
+
+### Heavy metals on diamond: direct molecular dynamics (28 Dec 2026, model unchanged)
+
+Clean Pt/diamond is 64 in the model and 145 measured. Tested: (a) dropping the bond-elastic term from the energy-exchange odds gives only 77 for Pt, 35 for Au,
+23 for Pb, and 490 for Al/Si(111) (355 now; 250 to 380 published), not adopted; (b) classical dynamics with a potential fitted to MACE forces: 56 +- 10 at 75 K (model, classical
+statistics: 56), 28 +- 6 at 300 K (model: 73). No sign of a missing vibrational channel. See `md_check/README.md`.
