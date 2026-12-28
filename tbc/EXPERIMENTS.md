@@ -489,7 +489,7 @@ None of the 18 public and about 85 other test structures is read differently, so
 
 ### More layers that were misread (28 Dec 2026, model changed)
 
-25 layered stacks were built (most of them not relaxed, to test the reading only). Misread before, correct now:
+22 layered stacks were built (most of them not relaxed, to test the reading only). Misread before, correct now:
 - pure films of a shared element: Ti between TiC and diamond, TiN and MgO, TiC and Cu; Al between AlN and Si; Si between SiC and Al (`own_film`, which replaces `own_compound`);
 - thin TiC between Ti and diamond: judged now by the bonds to other elements and by the inner planes;
 - stacked films: TiC | Ti between diamond and Cu, Ti | Pt between Si and Au were one averaged film (`_split_inorganic`);
