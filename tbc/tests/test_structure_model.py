@@ -258,3 +258,32 @@ def test_glass_adds_its_full_thickness_and_molecules_do_not():
     assert abs((r1 - r0) * m.k_min(f, 300.0) - 1e-9) < 1e-12 and r2 == r0
     g = m.Contact(s, s, glass=[(2e-9, s)])
     assert abs((1 / g.G(300.0) - 1 / m.Contact(s, s).G(300.0)) * m.k_min(s, 300.0) - 2e-9) < 1e-12
+
+
+def _coherent_stack(parts):
+    out, z = None, 10.0
+    for p, n in parts:
+        q = p.repeat((3, 2, n)); q.positions[:, 2] += z; z += q.cell[2, 2]; out = q if out is None else out + q
+    c = parts[0][0].repeat((3, 2, 1)).cell.array.copy(); c[2] = [0, 0, z + 10]; out.set_cell(c); out.pbc = True
+    out.info["periodic"] = False
+    return out
+
+
+def test_ordered_compound_of_shared_elements_is_a_layer_and_an_alloy_is_not():
+    from ase.build import make_supercell
+    def wz(x, y, c):
+        a = make_supercell(bulk(x + y, "wurtzite", a=3.15, c=c), [[1, 0, 0], [1, 2, 0], [0, 0, 1]]); a.wrap(); return a
+    ga, al = wz("Ga", "N", 5.21), wz("Al", "N", 4.95)
+    metal = bulk("Al", cubic=True); metal.set_cell([ga.cell[0, 0], ga.cell[1, 1], 4.05], scale_atoms=True)
+    kinds = lambda a, r: [str(x[0]) for x in m.segment(a, ga, r)[0]]
+    assert kinds(_coherent_stack([(ga, 4), (al, 3), (metal, 4)]), metal) == ["L", "M", "R"]
+    mid = wz("Ga", "N", 5.08); s = _coherent_stack([(ga, 4), (mid, 3), (al, 4)]); z = s.positions[:, 2]
+    q = np.nonzero((z > 10 + 4 * 5.21 - 0.3) & (z < 10 + 4 * 5.21 + 3 * 5.08) & (s.numbers == 31))[0]
+    s.numbers[np.random.default_rng(0).permutation(q)[:len(q) // 2]] = 13
+    assert kinds(s, al) == ["L", "R"]
+    # the same alloy zone, glassy: it is charged as a glass, the crystalline alloy is not
+    zone = lambda a: m.mixing(a, ({"Ga", "N"}, {"Al", "N"}), 10 + 4 * 5.21 + 1.5 * 5.08)
+    assert zone(s) is not None and not zone(s)[2]
+    w = (z > 10 + 4 * 5.21) & (z < 10 + 4 * 5.21 + 3 * 5.08)
+    s.positions[w] += np.random.default_rng(1).normal(size=(w.sum(), 3)) * 0.2
+    assert zone(s)[2]

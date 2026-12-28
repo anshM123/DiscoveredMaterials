@@ -52,7 +52,9 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   measured conductances of such contacts are higher, so a channel is missing that we do not model. This restriction was made with the public
   data in view: with the rule applied to Cu/diamond the TiC ratio would be about 2.3 and fail the public test.
 * **Mixed zones.** From the concentration profile: Tamura mass-disorder scattering, and, if the coordination in the zone is
-  disordered, the minimum thermal conductivity (Cahill–Watson–Pohl) over its thickness.
+  disordered or the zone is a glass (section 2, end), the minimum thermal conductivity (Cahill–Watson–Pohl) over its thickness.
+* **Compound layers of shared elements** (AlN between Al and GaN, SiC between Si and diamond). A zone thicker than 4 Å is a layer of its own if
+  each of its elements has one dominant bonding environment (60% of the atoms or more) and at least one of these is absent from both crystals. Random alloys stay mixed zones.
 * **Unbonded sheets** (graphene, h-BN between two solids). A film whose atomic sheets share no bonds is a stack held by weak
   forces, also when it is a single sheet or shares an element with a crystal (graphene on diamond): along c a chain with the normal and shear stiffness that MACE gives between the sheets, in the plane bending and
   sound waves scaled to the MACE mean square frequencies. With the literature elastic constants of graphite it returns its sound

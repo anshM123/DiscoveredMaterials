@@ -479,3 +479,10 @@ No constant was chosen on conductances; the cut (0.013) lies between crystalline
 | Au/a-SiO2/Si | 33 | 32 | 43 |
 | diamond/a-Si/Si, 0.98 and 4.88 nm | 332, 332 | 254, 132 | 201, 70 |
 | Si with a glassy slab of 0, 8, 16 A | 976, 976, 976 | 976, 517, 391 | - |
+
+### Compound layers of shared elements were dropped (28 Dec 2026, model changed)
+
+A 1.5 nm AlN layer between Al and GaN was read as one blurred Al/GaN contact, cut through the middle of the AlN; the same for SiC between Si and diamond. Now such a
+zone is a layer if its bonding environments repeat (`own_compound`). Al/AlN/GaN at 300 K: 314 before, 204 now (no measurement to compare with). Mixed zones are
+also tested for glass: relaxed SiGe, AlGaN, AlSi alloys score 0.002 to 0.004 against the cut at 0.013.
+None of the 18 public and about 85 other test structures is read differently, so the public results cannot change.

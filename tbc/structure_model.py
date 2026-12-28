@@ -224,6 +224,21 @@ def segment(at, left, right):
     return (f2, l2) if {"L", "R"} <= {r[0] for r in f2} else (fin, lb)
 
 
+def own_compound(sy, env, q, ref):
+    """True if the atoms q, all of elements of the two crystals, form an ordered compound of their
+    own (SiC between Si and diamond, AlN between Al and GaN): two or more elements, each with one
+    dominant bonding environment that neither crystal contains. In a random alloy or a
+    reconstructed contact the environments vary from atom to atom."""
+    good = 0; els = [e for e in sorted(set(sy[q])) if (sy[q] == e).sum() > 0.1 * len(q)]
+    for e in els:
+        c = Counter(map(tuple, np.round(env[q[sy[q] == e]]).astype(int))); top, n = c.most_common(1)[0]
+        if n < 0.6 * sum(c.values()):
+            return False
+        near = [np.abs(np.array(top) - x).sum() / max(x.sum(), 1) for k in ref for x in ref[k].get(e, [])]
+        good += not near or min(near) > 0.45
+    return len(els) > 1 and good > 0
+
+
 def _segment(at, left, right, by_element=False):
     """Label every atom L / R (bonding environment of the left / right crystal) or M,
     and return the sequence of layers along c: [(kind, z_lo, z_hi, atom indices)]."""
@@ -292,6 +307,10 @@ def _segment(at, left, right, by_element=False):
             foreign = [x for x in s if x not in Ls | Rs and x != "H"]
             heavy = [x for x in s if x != "H"]
             own = not foreign
+            if own and b - a > 4.0 and set(s) <= Ls | Rs:
+                f = z[q]; core = q[(f > a + 0.8) & (f < b - 0.8)]
+                if len(core) >= 6 and own_compound(np.array(at.get_chemical_symbols()), env, core, ref):
+                    out.append([p, a, b, q]); continue
             if (own and not same) or (own and b - a < 2.0):
                 continue                                     # intermixed / reconstructed contact
             if foreign:                                      # trim host-only planes off the film
@@ -717,7 +736,8 @@ def mixing(at, lb_els, zc, width=9.0, zlo=-np.inf, zhi=np.inf):
     q = np.nonzero(np.abs(z - zc) < max(2.0, t / 2))[0]
     i, j = _bonds(at); cn = np.bincount(i, minlength=len(at))
     spread = float(np.mean([cn[q[sy[q] == e]].std() for e in set(sy[q])]))
-    return (t * 1e-10, num / den, spread > 0.4)
+    glass = len(q) >= 12 and float(np.median(disorder(at, q))) > GLASS         # relaxed alloys: 0.002 to 0.004
+    return (t * 1e-10, num / den, bool(spread > 0.4 or glass))
 
 
 def contact_planes(z, sy, ra, rb, ea, eb):
