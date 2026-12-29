@@ -544,3 +544,14 @@ adhesion layer. Any f that helps the monolayer fails the public Ti test. Not ado
 **Al on oxidised Si.** The glass film gets one sound velocity from its mean force constant (9.9 km/s); real silica has 5.9 and 3.8 km/s. With the real values the stack without the film's own
 resistance goes from 74, 182, 232 to 176, 307, 343 at 100, 210, 300 K: further from the measured 72, 124, 138. So this is not the cause, and two errors partly cancel here. The source paper
 (PMC9392776) gives no oxide thickness, which limits what this comparison can show.
+
+### Heavy metals on diamond and weakly held contacts, again (29 Dec 2026, model unchanged)
+
+1. **Wrong faces.** Hohensee et al. measured on (100) and (110) anvils (OSTI 1335887); our structures were (111). 300 K, packaged model: Pt 64 / 89 / 109, Au 32 / 40 / 68, Pb 20 / 12 / 19, on
+   (111) / (110) / (100), Al 186 / 251 on (111) / (110). Measured: Pt 145-155 on (110), Au-Pd about 70, Pb 30 to 60, Al 240. Al and Au(100) agree, Pt is 1.4-1.7 times low, Pb stays low.
+2. **Exact three-vibration golden rule** instead of the sqrt shortcut: 47 against 43 (Pt), so the shortcut is not the cause. Dressing the contact atoms by the bond stiffness lowers the
+   transfer several times (Pt 43 in total): wrong direction.
+3. **No competition above the cut-off** (commit 59158f7, reverted): see METHOD section 5. 23 of 37 measured points within 20% before, 19 after; mean |ln| 0.229 and 0.253. Three forms of its supply limit
+   were tried. It would also let a chain-end factor of 0.5 pass the public Ti test (x1.60) with a monolayer ratio x1.55, but constraint counting gives 0.2 to 0.33, which fails (x1.15 to x1.33).
+4. **Distances.** MACE + D3 net pressure on the part above the contact in the supplied files: Au/PMMA +0.4 GPa, PMMA/Si +3.5 GPa on a contact that gains 330 GPa per A, i.e. 0.01 A. The files are relaxed;
+   our own H-terminated structures, relaxed without D3, were not. At the D3 distance Al 20, Au 3, Pb below 1.
