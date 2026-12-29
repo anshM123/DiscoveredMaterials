@@ -91,7 +91,8 @@ used.
 
 * MACE-OMAT-0 weights (trained on OMat24, DFT; used as published).
 * Literature electron–phonon couplings g and lattice conductivities κ_p of metals, Sommerfeld coefficients and Fermi
-  velocities (metal/metal contacts only), cited in `tbc/materials.py`.
+  velocities (metal/metal contacts only), cited in `tbc/materials.py`. A metal without tabulated data is taken as a free-electron gas at its own atomic density
+  (1 to 5 electrons per atom for main-group metals, 2 for d and f metals); that is an order-of-magnitude estimate: for eleven tabulated metals it gives 0.2 to 1.1 of the tabulated electron flux.
 * Molecular layers: sound velocities of a glassy polymer (PMMA, 2690 and 1340 m/s) at the layer's own density.
 * Numerical choices: probe amplitude 0.02 Å, coupling range 5 Å, 12 random samples per contact (fixed seeds; at least 3 where the time limit does not allow 12), layer
   thresholds.
@@ -177,6 +178,10 @@ ascribed the low value to an oxidised wafer; we have no evidence for that. If th
 monolayer contrast is too small**: the electron step limits both contacts, and our molecular layers conduct too well. Contacts held only by van der Waals forces depend strongly on the supplied
 distance (H-terminated diamond: a factor 10 for 0.47 Å); in the supplied Au/PMMA file the forces of MACE and D3 dispersion on the metal balance within 0.5 GPa, so its distance is realistic.
 **Pb and Au on H-terminated diamond come out near zero.** For Pb even a perfect bond gives only 6 elastically, so the measured 30 is outside this theory. For epitaxial non-metal pairs the mean deviation from the three published nitride values is 25% (DMM 41%).
+
+Checks added on 29 Dec 2026, after the equations were fixed. **H at Al/Si(111):** one layer of H lowers the calculated conductance by 50% (355 to 179, Al at the MACE + D3 distance; 86% at the
+too large distance that MACE alone gives); measured about 47% (Chang et al., Appl. Phys. Lett. 2025, doi:10.1063/5.0253324, abstract only). **AlN/SiC:** a newer measurement of an atomically sharp contact gives about 800
+(arXiv:2602.13827) instead of the 470 in the table; against it our 607 is 24% low, and the DMM (806) agrees. **Al/Cu:** 7600 against 4000 measured by Gundrum et al.; the electron mismatch formula is a factor-2 estimate.
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).
 

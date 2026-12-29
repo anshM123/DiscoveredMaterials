@@ -986,6 +986,22 @@ def analyse(cif_path, context, budget=None):
     return SL, SR, runs, solids, thick, contacts, info, probe
 
 
+# conduction electrons per atom: the s and p electrons of the main-group metals; 2 for d and f metals
+VALENCE = dict({x: 1 for x in "Li Na K Rb Cs Cu Ag Au".split()}, **{x: 3 for x in "Al Ga In Tl".split()}, Sn=4, Pb=4, Bi=5, Sb=5)
+
+
+def electron_flux(s, T):
+    """Z = gamma T v_F of a metal (W m^-2 K^-1), gamma per volume: literature values where `materials.py`
+    has them, otherwise a free-electron gas at the crystal's own atomic density."""
+    import materials as M
+    x = str(getattr(s, "element", s.name))
+    if x in M.SOMMERFELD:
+        return M.SOMMERFELD[x] * 1e-3 * s.n / 6.02214076e23 * T * M.FERMI_V.get(x, M.FERMI_V_NOMINAL)
+    n, me, kB = VALENCE.get(x, 2) * s.n, 9.1093837e-31, 1.380649e-23
+    v = HBAR * (3 * np.pi ** 2 * n) ** (1 / 3) / me
+    return np.pi ** 2 * kB ** 2 * n / (me * v) * T
+
+
 def conductance(SL, SR, solids, thick, contacts, T):
     """Landauer conductance between the two outer crystals: contacts in series, the
     contact resistance of every interior layer counted once."""
@@ -994,17 +1010,10 @@ def conductance(SL, SR, solids, thick, contacts, T):
     # block drop out of the series
     real = [c for c in contacts if c is not None]
     if not real:
-        # metals only: electrons cross the contacts (electron diffuse mismatch, literature
-        # Sommerfeld coefficients and Fermi velocities)
-        from predict import G_edmm
-        R = 0.0
-        for a, b in zip(solids[:-1], solids[1:]):
-            try:
-                g = G_edmm(a.element, b.element, T) if a.element != b.element else np.inf
-            except Exception:
-                g = 0.0
-            R += 0.0 if np.isinf(g) else 1 / g if g > 0 else 1 / min(a.G_rad(T), b.G_rad(T))
-        return 1 / R if R > 0 else SL.G_rad(T)
+        # metals only: electrons cross the contacts (electron diffuse mismatch, Gundrum et al. 2005)
+        Z = [electron_flux(s, T) for s in solids]
+        R = sum((a + b) / (a * b) * 4 for a, b, s, t in zip(Z[:-1], Z[1:], solids[:-1], solids[1:]) if str(s.element) != str(t.element))
+        return 1 / R if R > 0 else Z[0] / 4
     inner = []
     for k in range(1, len(solids) - 1):
         if contacts[k - 1] is not None and contacts[k] is not None:

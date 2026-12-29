@@ -376,3 +376,17 @@ def test_stacked_films_are_separate_layers():
     assert kinds([(si, 4), (mgo, 2), (ti, 2), (cu, 4)], si, cu) == ["L", "M", "M", "R"]
     assert kinds([(si, 4), (mgo, 3), (cu, 4)], si, cu) == ["L", "M", "R"]
     assert kinds([(dia, 5), (tic, 3), (cu, 4)], dia, cu) == ["L", "M", "R"]
+
+
+def test_metals_exchange_heat_through_electrons():
+    """Metal pairs carry GW m^-2 K^-1, growing with T, also where no electronic data are tabulated."""
+    import types
+    import structure_model as m
+    mk = lambda x, n: types.SimpleNamespace(element=x, n=n, name=x)
+    Al, Cu, Fe, Sn = mk("Al", 6.02e28), mk("Cu", 8.49e28), mk("Fe", 8.5e28), mk("Sn", 3.7e28)
+    G = lambda a, b, T: m.conductance(a, b, [a, b], [10, 10], [None], T)
+    assert abs(G(Al, Cu, 300) / 7.3e9 - 1) < 0.03
+    for X in (Fe, Sn):
+        assert 4e9 < G(Al, X, 300) < 1e10 and abs(G(Al, X, 300) / G(Al, X, 100) - 3) < 1e-6
+        assert G(Al, X, 300) == G(X, Al, 300)
+    assert G(Cu, Cu, 300) > G(Al, Cu, 300)

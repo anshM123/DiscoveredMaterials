@@ -597,3 +597,12 @@ Four runs of 500 ps with the potential fitted to MACE forces (`md_check/nemd4.py
 So the dynamics do not support raising the model; if anything the clean contact conducts less. No change made.
 
 Long runs at low temperature (300 ps, 2 each): 75 K 31 and 43, 150 K 32 and 40. The conductance is flat from 75 to 300 K; the earlier 56 +- 10 at 75 K, and its agreement with the model, came from runs that were too short.
+
+### Metal pairs without electron data; three more published checks (29 Dec 2026)
+
+**Gap found:** for a contact between two metals the electron mismatch formula needs a Sommerfeld coefficient, tabulated for 12 metals only. Al/Fe, Cu/Nb or Al/Pb silently fell back to the vibrational limit (hundreds instead of thousands).
+Now a free-electron gas at the crystal's own density is used where no data exist: Al/Fe 8100, Al/Sn 7600, Al/Nb 6700, Al/Pb 7300 at 300 K (free-electron estimates in arXiv:2311.11220: Al/Fe 6760, Al/Sn 6450). Al/Cu 7600
+(measured 4000, Gundrum et al. 2005). Nothing else changed: every stored contact with a non-metal gives identical numbers.
+
+**Checks, equations unchanged:** H at Al/Si(111) -50% at the MACE + D3 distance (measured about -47%, abstract of doi:10.1063/5.0253324; the prediction was stored before we knew of the paper), -86% at the MACE distance.
+AlN/SiC 607 against about 800 for an atomically sharp contact (arXiv:2602.13827; earlier values 310 and 470; DMM 806).
