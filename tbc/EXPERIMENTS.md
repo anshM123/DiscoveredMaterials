@@ -606,3 +606,6 @@ Now a free-electron gas at the crystal's own density is used where no data exist
 
 **Checks, equations unchanged:** H at Al/Si(111) -50% at the MACE + D3 distance (measured about -47%, abstract of doi:10.1063/5.0253324; the prediction was stored before we knew of the paper), -86% at the MACE distance.
 AlN/SiC 607 against about 800 for an atomically sharp contact (arXiv:2602.13827; earlier values 310 and 470; DMM 806).
+
+**Official public run on this version** (no network, 4 CPU cores, 136 min, slowest structure 600 s): 18 of 18 answered, 4 of 4 passed; TiC 1.53, Ti x1.53, Ni x1.70. The molecular stacks moved by up to 16% at 100 K and
+5% at 300 K against the run before, only because the time limit allowed a different number of samples per contact.
