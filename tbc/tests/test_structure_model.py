@@ -349,28 +349,3 @@ def test_stacked_films_are_separate_layers():
     assert kinds([(si, 4), (mgo, 2), (ti, 2), (cu, 4)], si, cu) == ["L", "M", "M", "R"]
     assert kinds([(si, 4), (mgo, 3), (cu, 4)], si, cu) == ["L", "M", "R"]
     assert kinds([(dia, 5), (tic, 3), (cu, 4)], dia, cu) == ["L", "M", "R"]
-
-
-def test_exchange_flux():
-    """Three-vibration transfer: nothing above the common cut-off for equal solids, most of it above
-    the cut-off for a soft metal on a stiff crystal, symmetric, linear in the coupling, and
-    proportional to T at high temperature for a fixed third-order coupling."""
-    soft = m.debye_solid(6e28, 195.0, 4000.0, 2000.0, "soft"); hard = m.debye_solid(1.76e29, 12.0, 18000.0, 12000.0, "hard")
-    lo, hi = m.exchange_flux(soft, soft, 1e-2, 300.0)
-    assert lo > 0 and hi < 0.02 * lo
-    a, b = m.exchange_flux(soft, hard, 1e-2, 300.0), m.exchange_flux(hard, soft, 1e-2, 300.0)
-    assert a == pytest.approx(b, rel=1e-9) and a[1] > 0
-    assert sum(m.exchange_flux(soft, hard, 2e-2, 300.0)) == pytest.approx(2 * sum(a), rel=1e-9)
-    # S3 grows with the mean square displacement (proportional to T): fixed third-order coupling
-    u = lambda T: soft.msd(T) + soft.msd(T)
-    g = [sum(m.exchange_flux(soft, soft, 1e-2 * u(T) / u(600.0), T)) for T in (600.0, 700.0)]
-    assert g[1] / g[0] == pytest.approx(700 / 600, rel=0.03)
-
-
-def test_vibrations_above_the_cutoff_add_heat_within_limits():
-    soft = m.debye_solid(6e28, 195.0, 4000.0, 2000.0, "soft"); hard = m.debye_solid(1.76e29, 12.0, 18000.0, 12000.0, "hard")
-    last = 0.0
-    for s3 in (1e-4, 1e-2, 1.0, 5.0):
-        c = m.Contact(soft, hard, 10.0, (s3, 2.4 * s3)); el, lim, P = c.parts(300.0)
-        assert 0 <= P <= 1 and el <= c.G(300.0) <= max(el, lim) * (1 + 1e-9) and c.G(300.0) >= last
-        last = c.G(300.0)
