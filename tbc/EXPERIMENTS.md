@@ -525,3 +525,22 @@ elemental metal, so the electron step does not enter. A first PtSi/Si value of 1
 
 Official public run with this version (image, no network): 18 of 18, 4 of 4. Al/Si +10, +3, +1, +1, -7, -11, -17%; Al/GaN +12, +9, +7, +11, +9, +2, -11%; TiC 1.53; Ti x1.58 (was x1.65), Ni x1.72.
 The Ti margin shrank because Au/PMMA/Si itself rose from 99 to 103.
+
+### Weak spots revisited: two causes tested, neither adopted (29 Dec 2026, model unchanged)
+
+**Molecular layers.** Unbonded contacts conduct too well because the Debye picture lets chain atoms respond as if not tied into a stiff chain. Scan of a factor f on that response, in the
+bond terms only (transport flux of the layer untouched), 300 K; the public ratios here are for the first structure of each stack:
+
+| f | Au, Ti, Ni on PMMA/Si (measured 59, 115, 139) | Ti, Ni ratio (public limit 1.50) | monolayer S, CH3 (ratio, measured ~2) |
+|---|---|---|---|
+| 1 (model) | 105, 165, 177 | 1.57, 1.69 | 124, 94 (1.32) |
+| 0.5 | 93, 135, 144 | 1.45, 1.55 | 124, 85 (1.47) |
+| 0.3 | 81, 110, 117 | 1.35, 1.44 | 124, 76 (1.63) |
+| 0.1 | 56, 62, 69 | 1.11, 1.23 | 123, 57 (2.17) |
+
+The absolute values and the monolayer contrast improve together, but the Si/PMMA contact, which all three public stacks share and which is weakly held in the supplied files, then hides the
+adhesion layer. Any f that helps the monolayer fails the public Ti test. Not adopted; f = 1 is therefore kept with a public test in view, and it is a known weakness, not a result.
+
+**Al on oxidised Si.** The glass film gets one sound velocity from its mean force constant (9.9 km/s); real silica has 5.9 and 3.8 km/s. With the real values the stack without the film's own
+resistance goes from 74, 182, 232 to 176, 307, 343 at 100, 210, 300 K: further from the measured 72, 124, 138. So this is not the cause, and two errors partly cancel here. The source paper
+(PMC9392776) gives no oxide thickness, which limits what this comparison can show.
