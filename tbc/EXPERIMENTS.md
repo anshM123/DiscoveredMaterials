@@ -522,3 +522,6 @@ Cost: Au on S- against CH3-terminated monolayers goes from x1.64 to x1.32 (about
 
 Silicides on Si(111), run after the rule was fixed (arXiv:1609.01776 for the measured values): PtSi 210 (about 170), NiSi 300 (about 400), NiSi2 425 (about 480). They contain no
 elemental metal, so the electron step does not enter. A first PtSi/Si value of 164 was thrown away: the crystal had been built with swapped coordinates and relaxed to a wrong cell.
+
+Official public run with this version (image, no network): 18 of 18, 4 of 4. Al/Si +10, +3, +1, +1, -7, -11, -17%; Al/GaN +12, +9, +7, +11, +9, +2, -11%; TiC 1.53; Ti x1.58 (was x1.65), Ni x1.72.
+The Ti margin shrank because Au/PMMA/Si itself rose from 99 to 103.

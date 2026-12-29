@@ -123,9 +123,9 @@ Public tests (official harness and scorer, inside this image, no network): **4 o
 | Public test | This model | Threshold |
 | --- | --- | --- |
 | Al/Si, 100–700 K | +10, +3, +1, +1, −7, −11, −17% | ±20% |
-| Al/GaN, 100–700 K | +10, +6, +4, +7, +5, +1, −10% | ±20% |
-| 10 nm TiC in Cu/diamond | 1.52 (measured 1.48) | 1.04–1.92 |
-| Ti, Ni layers in Au/PMMA/Si | ×1.65, ×1.71 (measured ×1.95, ×2.36) | ≥ ×1.50 |
+| Al/GaN, 100–700 K | +12, +9, +7, +11, +9, +2, −11% | ±20% |
+| 10 nm TiC in Cu/diamond | 1.53 (measured 1.48) | 1.04–1.92 |
+| Ti, Ni layers in Au/PMMA/Si | ×1.58, ×1.72 (measured ×1.95, ×2.36; ×1.65, ×1.71 before the last change of the electron step) | ≥ ×1.50 |
 
 Published values at 300 K, structures built by us and relaxed with MACE (MW m⁻² K⁻¹). **Correction:** until late in the work our own
 diamond(111) and Si(111) test structures were cut through the wrong bonds (surface atoms with one bond to the crystal instead of three). The
@@ -173,7 +173,7 @@ distance (H-terminated diamond: a factor 10 for 0.47 Å). For epitaxial non-meta
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).
 
-Al/Si at 700 K is the tightest curve point. The probe's random seed matters there: before the collective long-wave term was added,
+Al/Si at 700 K is the tightest curve point, and the Ti ratio (×1.58 against a limit of ×1.50) the tightest ratio. The probe's random seed matters there: before the collective long-wave term was added,
 three seeds gave −18.7% (the seed used here), −19.4% and −13.8%. The seed test was not repeated with the final version (−17.3%).
 
 Structure types checked only for sensible behaviour (built by us, not relaxed, two probe samples, 300 K, MW m⁻² K⁻¹; no experiment was
