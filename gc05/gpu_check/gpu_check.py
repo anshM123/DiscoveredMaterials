@@ -31,6 +31,7 @@ def main():
         if not torch.cuda.is_available():
             say("NO GPU: this PyTorch cannot see one (CPU-only build, or an old NVIDIA driver)"); return 1
         p = torch.cuda.get_device_properties(0); say("GPU:", p.name, "%.1f GB" % (p.total_memory / 1e9))
+    os.environ["TBC_BUDGET"] = "1e9"      # all samples on both sides, whatever the speed
     import setup_offline
     setup_offline.fetch_model()
     import mace_model, structure_phonons as sp, structure_model as m

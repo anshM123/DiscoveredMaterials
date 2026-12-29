@@ -583,3 +583,7 @@ Standard deviation of G between random groups of 3 out of 12 recorded samples, 3
 (saturated). The number of samples was raised to 12 for this reason, before the public scores were known; it would only have been undone if a public test failed. It does not cure low values: Pt/diamond(110) 95, Au/diamond(110) 40.
 
 **Public Ti ratio.** With all 12 samples 1.53 (limit 1.50); with the 3 samples of the earlier version 1.58. Groups of 3 give a standard deviation of 0.02 and a lowest value of 1.49 in 25 draws, so part of the earlier margin was chance.
+
+**Official public run with up to 12 samples** (29 Dec 2026, CPU, no network): 18 of 18 answered, 4 of 4 passed, eligible; Ti 1.52, Ni 1.76, TiC 1.53, Al/Si +10 to -16%, Al/GaN +12 to -13%; slowest structure 581 s of
+900 s, about 2 h in all. The rule fixed beforehand therefore keeps 12 samples. With the fixed seed the Ti ratio for the first k samples is 1.535, 1.524, 1.512, 1.518, 1.525, 1.532, 1.532, 1.537, 1.537, 1.531 (k = 3 to 12),
+so the outcome does not depend on how many samples the judges' hardware has time for.
