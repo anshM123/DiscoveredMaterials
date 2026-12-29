@@ -609,3 +609,7 @@ AlN/SiC 607 against about 800 for an atomically sharp contact (arXiv:2602.13827;
 
 **Official public run on this version** (no network, 4 CPU cores, 136 min, slowest structure 600 s): 18 of 18 answered, 4 of 4 passed; TiC 1.53, Ti x1.53, Ni x1.70. The molecular stacks moved by up to 16% at 100 K and
 5% at 300 K against the run before, only because the time limit allowed a different number of samples per contact.
+
+**Three more, equations unchanged** (structures built and predicted after reading the published numbers, nothing adjusted): Pb/H/Si(111) at 100 K 10 at the MACE + D3 distance (gap 2.73 A), 5.5 at the MACE distance (3.21 A); measured 14.
+Pb/clean Si(111) at 100 K 35, measured at most 4 under large temperature jumps: a miss by far more than the difference in conditions explains, and the order of clean and H-terminated is reversed. Cu/diamond(100) 161, with N instead of the top C layer
+176 (+9%) at 300 K; harmonic simulation 41.6 and 50.3 (+21%). At 100 K we find -2%.

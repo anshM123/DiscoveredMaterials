@@ -182,6 +182,9 @@ distance (H-terminated diamond: a factor 10 for 0.47 Å); in the supplied Au/PMM
 Checks added on 29 Dec 2026, after the equations were fixed. **H at Al/Si(111):** one layer of H lowers the calculated conductance by 50% (355 to 179, Al at the MACE + D3 distance; 86% at the
 too large distance that MACE alone gives); measured about 47% (Chang et al., Appl. Phys. Lett. 2025, doi:10.1063/5.0253324, abstract only). **AlN/SiC:** a newer measurement of an atomically sharp contact gives about 800
 (arXiv:2602.13827) instead of the 470 in the table; against it our 607 is 24% low, and the DMM (806) agrees. **Al/Cu:** 7600 against 4000 measured by Gundrum et al.; the electron mismatch formula is a factor-2 estimate.
+**Pb on H-terminated Si(111), 100 K:** 10 (Pb at the MACE + D3 distance; 5.5 at the MACE distance) against about 14 measured at 90–120 K (Lyeo & Cahill 2006, quoted in arXiv:2507.13109).
+**Pb on clean Si(111), a clear miss:** 35 at 100 K, against at most 4 for thin epitaxial films heated far above a 10 K substrate (arXiv:2507.13109); the conditions and the reconstructed interface differ from ours, but we also get the order
+of clean and H-terminated Si the other way round. **N-terminated diamond(100)/Cu:** N raises our value by 9% (161 to 176), a harmonic simulation finds 21% (42 to 50, arXiv:2603.16347).
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).
 
