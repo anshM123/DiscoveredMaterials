@@ -595,3 +595,5 @@ this way; its official 1.53 is far from both limits (1.04, 1.92). GPU-check refe
 
 Four runs of 500 ps with the potential fitted to MACE forces (`md_check/nemd4.py`): 35, 44, 40, 45, mean 41 +- 2 (statistical); the short runs gave 28 +- 6. The model gives 73 with classical statistics, published 145 (other faces).
 So the dynamics do not support raising the model; if anything the clean contact conducts less. No change made.
+
+Long runs at low temperature (300 ps, 2 each): 75 K 31 and 43, 150 K 32 and 40. The conductance is flat from 75 to 300 K; the earlier 56 +- 10 at 75 K, and its agreement with the model, came from runs that were too short.
