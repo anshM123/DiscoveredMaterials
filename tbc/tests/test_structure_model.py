@@ -131,7 +131,30 @@ def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
 
 
 def test_pace_keeps_every_structure_answered():
-    assert m.pace(0) == (3, True) and m.pace(3 * 3600) == (1, True) and m.pace(3.7 * 3600) == (1, False)
+    assert m.pace(0) == (12, True) and m.pace(2 * 3600) == (3, True) and m.pace(3 * 3600) == (1, True) and m.pace(3.7 * 3600) == (1, False)
+
+
+def _samples(monkeypatch, budget, contacts, step):
+    # two contacts probed one after the other on a clock that advances `step` s per force call
+    from ase.build import bulk
+    at = bulk("Al", cubic=True).repeat((2, 2, 6)); clock = [0.0]
+    monkeypatch.setattr(m.time, "time", lambda: clock[0]); monkeypatch.setattr(m.sp, "mace", lambda *a: None)
+    p = m.Probe(at, budget); p.contacts = contacts; calls = []
+
+    def forces(a, pos):
+        clock[0] += step; p.n += 1; return np.zeros_like(pos)
+    p._forces = forces; solid = type("S", (), dict(kD=1.5, msd=staticmethod(lambda T: 0.01)))()
+    for z in (8.0, 16.0)[:contacts]:
+        n0 = p.n; p.contact([z], solid, solid); calls.append(p.n - n0)
+    fixed = 2 * m.NS + 6                                     # amplitude and rigid shifts
+    return [(c - fixed) / 6 for c in calls]
+
+
+def test_samples_share_the_time_between_contacts(monkeypatch):
+    assert _samples(monkeypatch, 650, 2, 0.1) == [12, 12]    # fast: all samples
+    a, b = _samples(monkeypatch, 650, 2, 4.0)                # slow: neither contact is starved
+    assert 3 <= a < 12 and 3 <= b < 12 and abs(a - b) <= 3
+    assert min(_samples(monkeypatch, 650, 2, 40.0)) >= 1     # very slow: still answered
 
 
 def test_long_waves_cross_weak_contacts():

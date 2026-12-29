@@ -25,7 +25,8 @@ NAME = "Mishra & Senthilkumar: structure-only MACE phonon model (no fitted const
 ORGANIC = {"H", "C", "N", "O", "F", "S", "Cl", "P"}
 DELTA = 0.02             # A: displacement amplitude of the coupling probe
 RC = 5.0                 # A: range of the force constants probed
-NS = 3                   # random samples per contact
+NS = 12                  # random samples per contact (3 left 10-14% scatter for Pt/diamond)
+NS_MIN = 3               # kept on slow hardware as long as the structure's time allows
 T1, T2 = 300.0, 700.0    # K: temperatures at which the thermal modulation is measured
 MAX_ATOMS = 2600         # atoms in one probe calculation (memory)
 EVEXP2 = (1.602176634e-19 / 1e-20)          # eV/A^2 -> N/m
@@ -439,6 +440,7 @@ class Probe:
 
     def __init__(self, at, budget=None):
         self.at, self.t0, self.budget, self.n = at, time.time(), budget, 0
+        self.contacts, self.done = 1, 0                     # contacts to probe, for equal shares of the time
         self.rng = np.random.default_rng(0)
 
     def _forces(self, a, pos):
@@ -520,8 +522,10 @@ class Probe:
             first = [(resp(q, kick(q), p0) ** 2).sum() for q in planes]; zc = planes[int(np.argmin(first))]
         amp = self._amplitude(a, p0, zc)
         S, M1, M2 = [], [], []
+        self.done += 1; share = min(self.done / max(self.contacts, 1), 1.0)
         for _ in range(NS):
-            if S and self.budget and time.time() - self.t0 > self.budget:
+            used = time.time() - self.t0
+            if S and self.budget and (used > self.budget or len(S) >= NS_MIN and used > share * self.budget):
                 break                                        # slow hardware: fewer samples
             u = kick(zc); f0 = resp(zc, u, p0); S.append((f0 ** 2).sum())
             # one thermal field, continuous across the contact, with each side's amplitude
@@ -946,6 +950,7 @@ def analyse(cif_path, context, budget=None):
         if t > 0:
             contacts.append(Contact(SL, SR, flux=0.5 * (SL.M + SR.M), glass=[(t, SL)])); info.append(dict(r=1.0, S=None, mix=None, glass=t))
             return SL, SR, [runs[0]] * 2, [SL, SR], thick * 2, contacts, info, probe
+    probe.contacts = sum(not (solids[a].metal and solids[b].metal) for a, b in pairs)
     for a, b in pairs:
         planes = contact_planes(z, np.array(at.get_chemical_symbols()), runs[a], runs[b], els[a], els[b])
         A, B = solids[a], solids[b]
@@ -1014,14 +1019,14 @@ def conductance(SL, SR, solids, thick, contacts, T):
 
 # ------------------------------------------------------------------ harness entry
 # The grading run ends after 4 h and unreached structures count as unanswered: late in a long
-# run the contacts are sampled once instead of NS times, and finally not probed at all
+# run the contacts are sampled 3 times, then once instead of NS times, and finally not probed at all
 # (diffuse mismatch with perfect bonds), so that every structure gets an answer.
-T_FEWER, T_SKIP = 2.6 * 3600, 3.5 * 3600
+T_THREE, T_FEWER, T_SKIP = 1.5 * 3600, 2.6 * 3600, 3.5 * 3600
 
 
 def pace(elapsed):
     """(samples per contact, probe contacts at all?) after `elapsed` seconds of the run."""
-    return (3, True) if elapsed < T_FEWER else (1, elapsed < T_SKIP)
+    return (12, True) if elapsed < T_THREE else (NS_MIN, True) if elapsed < T_FEWER else (1, elapsed < T_SKIP)
 
 
 T_LOW = 15.0             # K: below it the frequency grid does not resolve the thermal phonons

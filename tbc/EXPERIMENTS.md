@@ -502,7 +502,7 @@ Known gap: diamond/Ti/TiC gives 52 because the Ti | TiC joint of our test struct
 
 ### Metals on clean silicon: the electron step (28 Dec 2026, model changed)
 
-Au/Si was judged against 43, which very likely belongs to an oxidised wafer. On HF-cleaned Si one series gives Au 116, Ag 158, Cu 269, Al 363, Cr 397 (Blank and Weber,
+Au/Si was judged against 43, which we ascribed to an oxidised wafer (unsupported, see the entry of 29 Dec on Au/Si). On HF-cleaned Si one series gives Au 116, Ag 158, Cu 269, Al 363, Cr 397 (Blank and Weber,
 J. Appl. Phys. 125, 095302; numbers from a search excerpt of the supplementary table, not checked in the table itself; +-20%). Against that the model was 68% high for Au.
 Cause: the electron-phonon step was skipped at every bonded contact. Now it is always there, with (a) the half Sharvin resistance taken off, which the diffusive formula and G0 both
 contain, and (b) a direct path of finite strength through the bonded planes (`ElectronPhonon`). No number was fitted. Without (a), Al/GaN at 700 K would sit at about -20% (limit 20%):
@@ -570,3 +570,9 @@ The organisers report about 49% for their DMM on hidden Tier A, inside the DMM r
 14 and a probability of 0.2 to 4% for all 14. Caveats: our set was partly in view while the model was built, we chose the trend tests, and the hidden tolerances are unknown.
 Values beyond 20%: Au, Cu, PtSi, NiSi on Si, Au on oxidised Si (21-28%), AlN/SiC 29%, TiN/MgO 39%, Pt, Au, Cu on diamond (40-43%), Al/H/diamond 48%, Al/oxide/Si 68%, Pb/diamond 72%. Both signs occur, so no
 common correction exists. The reported 47% and 49% do not correspond to whole numbers of 14 tests (6 of 14 is 43%, 7 of 14 is 50%).
+
+### Au/Si: the literature itself spans a factor 2.7 (29 Dec 2026)
+
+arXiv:2510.27499 (first-principles Green's functions, clean contacts, 300 K) gives phonon conductances of 38 (Au/Si), 65 (Pt/Si) and 210 (Al/Si); it uses measured values of 43, 80-150 and 350. Blank and Weber (search excerpt)
+give 116 for Au/Si and 363 for Al/Si. Packaged model: elastic 155 / 224 / 335, total 140 / 270 / 355. So our statement that 43 belongs to an oxidised wafer had no evidence and is withdrawn, and the Au/Si agreement holds only against
+one of two groups of measurements. The low calculated values are what conservation of the sideways momentum would give; that rule is not used for metals because it fails the public Cu/diamond ratio test and the measured Al/Si curve.
