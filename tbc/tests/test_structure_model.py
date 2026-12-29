@@ -143,18 +143,22 @@ def _samples(monkeypatch, budget, contacts, step):
 
     def forces(a, pos):
         clock[0] += step; p.n += 1; return np.zeros_like(pos)
-    p._forces = forces; solid = type("S", (), dict(kD=1.5, msd=staticmethod(lambda T: 0.01)))()
+    p._forces = forces; amp = p._amplitude; p.n_amp = []
+
+    def counted(*q):
+        n0 = p.n; out = amp(*q); p.n_amp.append(p.n - n0); return out
+    p._amplitude = counted; solid = type("S", (), dict(kD=1.5, msd=staticmethod(lambda T: 0.01)))()
     for z in (8.0, 16.0)[:contacts]:
         n0 = p.n; p.contact([z], solid, solid); calls.append(p.n - n0)
-    fixed = 2 * m.NS + 6                                     # amplitude and rigid shifts
-    return [(c - fixed) / 6 for c in calls]
+    return [(c - a - 6) / 6 for c, a in zip(calls, p.n_amp)], clock[0]   # without amplitude and rigid shifts
 
 
 def test_samples_share_the_time_between_contacts(monkeypatch):
-    assert _samples(monkeypatch, 650, 2, 0.1) == [12, 12]    # fast: all samples
-    a, b = _samples(monkeypatch, 650, 2, 4.0)                # slow: neither contact is starved
-    assert 3 <= a < 12 and 3 <= b < 12 and abs(a - b) <= 3
-    assert min(_samples(monkeypatch, 650, 2, 40.0)) >= 1     # very slow: still answered
+    assert _samples(monkeypatch, 450, 2, 0.1)[0] == [12, 12]  # fast: all samples
+    (a, b), t = _samples(monkeypatch, 450, 2, 4.0)           # slow: neither contact is starved
+    assert 3 <= a < 12 and 3 <= b < 12 and abs(a - b) <= 3 and t < 600
+    n, t = _samples(monkeypatch, 450, 1, 20.0)               # large cell on a slow CPU: inside 900 s
+    assert n[0] >= 1 and t < 800
 
 
 def test_long_waves_cross_weak_contacts():

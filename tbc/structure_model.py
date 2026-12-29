@@ -484,10 +484,11 @@ class Probe:
         """Thermal amplitude of each atom relative to the interior of its own layer:
         sqrt(k_inside / k) with k the mean self force constant of the atoms of its element
         at its height. Atoms at a contact are held less firmly and move more."""
-        z = p0[:, 2]; Z = a.numbers; D = np.zeros(len(a))
-        for _ in range(NS):
-            s = self.rng.choice([-1.0, 1.0], size=p0.shape)
-            f = 0.5 * (self._forces(a, p0 + DELTA * s) - self._forces(a, p0 - DELTA * s)); D -= (f * s).mean(1) / DELTA / NS
+        z = p0[:, 2]; Z = a.numbers; D = np.zeros(len(a)); n = 0; t = time.time()
+        while n < NS and not (n >= NS_MIN and self.budget and time.time() - t > 0.25 * self.budget / max(self.contacts, 1)):
+            s = self.rng.choice([-1.0, 1.0], size=p0.shape); n += 1
+            f = 0.5 * (self._forces(a, p0 + DELTA * s) - self._forces(a, p0 - DELTA * s)); D -= (f * s).mean(1) / DELTA
+        D /= n
         amp = np.ones(len(a)); d = z - zc
         for side in (d <= 0, d > 0):
             for e in set(Z[side]):
@@ -1074,7 +1075,7 @@ def _predict(cif_path, temperatures, context, last=True):
     global NS, GOLDEN
     t = time.time(); NS, GOLDEN = pace(t - _T0)
     try:
-        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 650)))
+        SL, SR, runs, solids, thick, contacts, info, probe = analyse(cif_path, context, budget=float(os.environ.get("TBC_BUDGET", 450)))
         log(context.get("id"), _describe(runs, solids, info), f"({probe.n} force calls, {time.time() - t:.0f} s)")
         f = lambda T: conductance(SL, SR, solids, thick, contacts, T)
         if context.get("periodic_along_c") and len(runs) > 2 and not any(q.get("mix") for q in info) and not (SL.metal or SR.metal):
