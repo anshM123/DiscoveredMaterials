@@ -12,8 +12,13 @@ G in MW m^-2 K^-1 (from the temperature step; mean and standard error over runs,
 |---|---|---|---|---|
 | Pt/diamond 75 K | 56 +- 10 (4 runs) | 56 | 23 | |
 | Pt/diamond 300 K | 28 +- 6 (4 runs, 2 with a 4 times larger area) | 73 | 64 | 145 |
+| **Pt/diamond 300 K, long** | **41 +- 2** (4 runs of 500 ps, `nemd4.py`, 29 Dec 2026) | 73 | 64 | 145 |
 | Pb/diamond 300 K | 3 and 18 (2 runs) | 23 | 20 | 30 |
 
-Limits: short runs (45-80 ps), noisy; 9 metal layers and 5 diamond bilayers; force errors of the potential at the contact 13-20%; its thermal modulation of the
+The long runs replace the short ones at 300 K: 35 and 40 with the metal hot, 44 and 45 with the diamond hot. The error is statistical only and leaves out the errors
+of the potential listed below. The clean contact in these dynamics conducts less than the model says, not more: no missing vibrational channel shows up, and the published value is not explained.
+The dynamics are for the (111) face; the published value belongs to (100) and (110).
+
+Limits: the other runs are short (45-80 ps) and noisy; 9 metal layers and 5 diamond bilayers; force errors of the potential at the contact 13-20%; its thermal modulation of the
 coupling is larger than that of MACE (0.11 against 0.06 of the coupling for Pt, 0.30 against 0.09 for Pb); a wall at 0.28 A on the carbon
-displacements was touched in up to 0.7% of the steps. The fall from 75 to 300 K is not understood. An earlier potential was unstable at 300 K and gave 59 and 46 at 75 K.
+displacements was touched in up to 0.9% of the steps. The fall from 75 to 300 K is not understood. An earlier potential was unstable at 300 K and gave 59 and 46 at 75 K.

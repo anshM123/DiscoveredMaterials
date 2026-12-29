@@ -168,7 +168,7 @@ monolayers). **Heavy metals on bare diamond are below the measurements**, althou
 the gap was our comparison: the values of Hohensee et al. (Nat. Commun. 6, 6578, 2015) belong to (100) and (110) faces, and the first test structures were (111). On the
 measured faces Al agrees and Au is within the published range on (100), but low on (110); Pt is low by a factor 1.4 to 1.7 and Pb by 1.5 to 5. We tested
 whether energy-exchanging transfer is underestimated, with classical molecular dynamics of clean Pt/diamond using a potential fitted to MACE forces (`tbc/md_check`):
-56 ± 10 at 75 K (model with classical statistics 56) and 28 ± 6 at 300 K (model 73). The runs are short and noisy, but they give no sign of a missing vibrational channel, so
+56 ± 10 at 75 K (model with classical statistics 56; short, noisy runs) and 41 ± 2 at 300 K (model 73; four runs of 500 ps, statistical error only, the potential's own errors come on top). There is no sign of a missing vibrational channel, so
 the equations were left alone; the cause of the difference from the measured samples is open; oxygen on the surface does not explain it (Pt/O/diamond 25, Au/O/diamond 13, but Pb/O/diamond 78). Molecular dynamics with a
 trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). On clean silicon the five metals of one
 measured series are within 28% (Au/Si 21% high). The literature disagrees about Au/Si itself: other experiments give about 43, and a first-principles

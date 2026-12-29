@@ -10,3 +10,7 @@ RES Pt seed 0 T 300 J 1.824e+09 Qm 0.84 Qc -1.87 eV | wall touched 0.69% of step
 RES Pt seed 1 T 300 J 5.295e+09 Qm -2.22 Qc 5.64 eV | wall touched 0.02% of steps | G_bath 35  G_jump 37 | T diamond [368. 369. 369. 370. 368. 369.] metal [234. 231. 223. 229. 226. 227. 225. 224. 224.]
 CTRL Pb: coupling stand-in/MACE 1.02 (correlation 0.75); modulation/coupling MACE 0.09 stand-in 0.30
 CTRL Pt: coupling stand-in/MACE 1.12 (correlation 0.88); modulation/coupling MACE 0.06 stand-in 0.11
+RES long (500 ps) Pt seed 10 T 300 J 5.121e+09 Qm 10.22 Qc -10.91 eV | wall touched 0.23% of steps | G_bath 34  G_jump 35 | T diamond [221. 221. 222. 221. 223. 223.] metal [359. 369. 371. 371. 373. 372. 374. 373. 375.]
+RES long (500 ps) Pt seed 11 T 300 J 5.987e+09 Qm -12.21 Qc 12.50 eV | wall touched 0.89% of steps | G_bath 40  G_jump 44 | T diamond [369. 368. 368. 367. 366. 367.] metal [241. 232. 233. 232. 231. 230. 225. 224. 225.]
+RES long (500 ps) Pt seed 12 T 300 J 5.883e+09 Qm 11.39 Qc -12.89 eV | wall touched 0.41% of steps | G_bath 39  G_jump 40 | T diamond [220. 220. 220. 222. 222. 223.] metal [360. 367. 368. 370. 372. 367. 371. 371. 373.]
+RES long (500 ps) Pt seed 13 T 300 J 5.937e+09 Qm -11.75 Qc 12.75 eV | wall touched 0.90% of steps | G_bath 40  G_jump 45 | T diamond [367. 366. 366. 367. 366. 366.] metal [244. 236. 233. 232. 230. 229. 228. 227. 225.]

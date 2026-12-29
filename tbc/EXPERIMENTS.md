@@ -590,3 +590,8 @@ so the outcome does not depend on how many samples the judges' hardware has time
 
 **All 12 samples without a time limit** (29 Dec 2026): Al/Si +10, +2, +1, +1, -6, -10, -16%; Al/GaN +12, +8, +7, +9, +7, +1, -12%; Ti 1.53, Ni 1.72 (1.70 to 1.73 for the first 3 to 12 samples). Cu/TiC/diamond was not repeated
 this way; its official 1.53 is far from both limits (1.04, 1.92). GPU-check reference answers renewed with all 12 samples.
+
+### Long dynamics of clean Pt/diamond at 300 K (29 Dec 2026, model unchanged)
+
+Four runs of 500 ps with the potential fitted to MACE forces (`md_check/nemd4.py`): 35, 44, 40, 45, mean 41 +- 2 (statistical); the short runs gave 28 +- 6. The model gives 73 with classical statistics, published 145 (other faces).
+So the dynamics do not support raising the model; if anything the clean contact conducts less. No change made.
