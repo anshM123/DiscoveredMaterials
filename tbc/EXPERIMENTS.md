@@ -555,3 +555,18 @@ resistance goes from 74, 182, 232 to 176, 307, 343 at 100, 210, 300 K: further f
    were tried. It would also let a chain-end factor of 0.5 pass the public Ti test (x1.60) with a monolayer ratio x1.55, but constraint counting gives 0.2 to 0.33, which fails (x1.15 to x1.33).
 4. **Distances.** MACE + D3 net pressure on the part above the contact in the supplied files: Au/PMMA +0.4 GPa, PMMA/Si +3.5 GPa on a contact that gains 330 GPa per A, i.e. 0.01 A. The files are relaxed;
    our own H-terminated structures, relaxed without D3, were not. At the D3 distance Al 20, Au 3, Pb below 1.
+
+### How hard is our literature set compared with the hidden one? (29 Dec 2026)
+
+24 value tests and 11 trend tests (at least 1.05) from published measurements, scored for the packaged model and for the full-dispersion DMM of the same two crystals.
+
+| Allowed deviation of the value tests | Packaged model | DMM |
+|---|---|---|
+| 20% | 22 of 35 | 13 of 35 (37%) |
+| 30% | 28 of 35 | 15 of 35 (43%) |
+| 50% | 33 of 35 | 20 of 35 (57%) |
+
+The organisers report about 49% for their DMM on hidden Tier A, inside the DMM range here, so the two sets are of similar difficulty. If tests were independent, 63 to 80% per test gives 9 to 11 of
+14 and a probability of 0.2 to 4% for all 14. Caveats: our set was partly in view while the model was built, we chose the trend tests, and the hidden tolerances are unknown.
+Values beyond 20%: Au, Cu, PtSi, NiSi on Si, Au on oxidised Si (21-28%), AlN/SiC 29%, TiN/MgO 39%, Pt, Au, Cu on diamond (40-43%), Al/H/diamond 48%, Al/oxide/Si 68%, Pb/diamond 72%. Both signs occur, so no
+common correction exists. The reported 47% and 49% do not correspond to whole numbers of 14 tests (6 of 14 is 43%, 7 of 14 is 50%).
