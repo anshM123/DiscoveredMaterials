@@ -576,3 +576,10 @@ common correction exists. The reported 47% and 49% do not correspond to whole nu
 arXiv:2510.27499 (first-principles Green's functions, clean contacts, 300 K) gives phonon conductances of 38 (Au/Si), 65 (Pt/Si) and 210 (Al/Si); it uses measured values of 43, 80-150 and 350. Blank and Weber (search excerpt)
 give 116 for Au/Si and 363 for Al/Si. Packaged model: elastic 155 / 224 / 335, total 140 / 270 / 355. So our statement that 43 belongs to an oxidised wafer had no evidence and is withdrawn, and the Au/Si agreement holds only against
 one of two groups of measurements. The low calculated values are what conservation of the sideways momentum would give; that rule is not used for metals because it fails the public Cu/diamond ratio test and the measured Al/Si curve.
+
+### Sampling noise of the thermal modulation; 12 samples instead of 3 (29 Dec 2026)
+
+Standard deviation of G between random groups of 3 out of 12 recorded samples, 300 / 700 K: Pt/diamond(110) 10 / 14%, Au/diamond(110) 13 / 14%, Cu/diamond 7 / 15%, Al/Si 1 / 2-4%, Au/Si and Cu/Si 2-3 / 3%, monolayers 1% or less
+(saturated). The number of samples was raised to 12 for this reason, before the public scores were known; it would only have been undone if a public test failed. It does not cure low values: Pt/diamond(110) 95, Au/diamond(110) 40.
+
+**Public Ti ratio.** With all 12 samples 1.53 (limit 1.50); with the 3 samples of the earlier version 1.58. Groups of 3 give a standard deviation of 0.02 and a lowest value of 1.49 in 25 draws, so part of the earlier margin was chance.
