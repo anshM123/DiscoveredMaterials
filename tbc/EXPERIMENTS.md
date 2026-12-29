@@ -587,3 +587,6 @@ Standard deviation of G between random groups of 3 out of 12 recorded samples, 3
 **Official public run with up to 12 samples** (29 Dec 2026, CPU, no network): 18 of 18 answered, 4 of 4 passed, eligible; Ti 1.52, Ni 1.76, TiC 1.53, Al/Si +10 to -16%, Al/GaN +12 to -13%; slowest structure 581 s of
 900 s, about 2 h in all. The rule fixed beforehand therefore keeps 12 samples. With the fixed seed the Ti ratio for the first k samples is 1.535, 1.524, 1.512, 1.518, 1.525, 1.532, 1.532, 1.537, 1.537, 1.531 (k = 3 to 12),
 so the outcome does not depend on how many samples the judges' hardware has time for.
+
+**All 12 samples without a time limit** (29 Dec 2026): Al/Si +10, +2, +1, +1, -6, -10, -16%; Al/GaN +12, +8, +7, +9, +7, +1, -12%; Ti 1.53, Ni 1.72 (1.70 to 1.73 for the first 3 to 12 samples). Cu/TiC/diamond was not repeated
+this way; its official 1.53 is far from both limits (1.04, 1.92). GPU-check reference answers renewed with all 12 samples.
