@@ -93,13 +93,14 @@ class Solid:
     def w_max(self):
         c = np.cumsum(self.D); return W[np.searchsorted(c, 0.999 * c[-1])]
 
-    def G_reach(self, T, w_soft, lam):
+    def G_reach(self, T, w_soft, lam, above=0.0):
         """Radiation limit of the channels that energy-exchanging transfer can reach from
         vibrations below w_soft: acoustic branches in full; an optical mode that needs n
         quanta of the soft side, n = ceil(w / w_soft), with weight lam^(n-1), each further
-        quantum costing one factor of the measured modulation lam = S_mod / S."""
+        quantum costing one factor of the measured modulation lam = S_mod / S.
+        above: count only vibrations above this frequency."""
         opt = np.clip(self.M - self.Mac, 0, None) * lam ** (np.maximum(1, np.ceil(W / w_soft)) - 1)
-        return float(np.sum(HBAR * W * dfdT(W, T) * (self.Mac + opt)) * DW)
+        return float(np.sum(HBAR * W * dfdT(W, T) * (self.Mac + opt) * (W > above)) * DW)
 
     def msd(self, T):
         return float(np.interp(T, T_GRID, self.msdT))
@@ -675,21 +676,27 @@ def golden_flux(s1, s2, S):
     return 0.5 * np.pi * (S * EVEXP2 ** 2 * 1e20) * g1 * g2 / (W ** 2 * s1.m * s2.m * AMU ** 2)
 
 
-def inelastic_flux(s1, s2, S3, T):
-    """Conductance (W/m^2K) that energy-exchanging transfer through the bonds can carry:
-    golden rule with the thermally modulated coupling S3. A quantum w leaves one side as
-    w' on the other; the difference goes to / comes from the modulating vibration, whose
-    spectrum is that of the relative displacement, p(v) ~ g(v)/v coth(hv/2kT)."""
+def exchange_flux(s1, s2, S3, T):
+    """Conductance (W/m^2K) that energy-exchanging transfer through the bonds can carry, split at
+    the cut-off of the softer solid. Golden rule for three vibrations, one (a) in one solid and two
+    (b, c) in the other: a <-> b + c and a + b <-> c, in both directions. An event moves hbar w_a
+    across, so G = sum of the equilibrium rates times (hbar w_a)^2 / (k T^2). The third-order
+    coupling is the measured thermal modulation S3 per mean square displacement.
+    Returns (w_a below, w_a above the cut-off)."""
     k = 6; n = len(W) // k
     c = lambda y: y[:n * k].reshape(n, k).mean(1)
-    w = c(W); dw = DW * k
-    g1, g2 = c(s1.D * surface_factor(s1)) / (3 * s1.n), c(s2.D * surface_factor(s2)) / (3 * s2.n)
-    p = (g1 / s1.m + g2 / s2.m) / w / np.tanh(np.clip(HBAR * w / (2 * KB * T), 1e-9, 300))
-    p = p / (2 * p.sum() * dw)                                   # both signs of the exchange
-    a1, a2 = g1 / (w * s1.m * AMU), g2 / (w * s2.m * AMU)
+    w = c(W); dw = DW * k; lo = hi = 0.0
+    N = 1 / np.expm1(np.clip(HBAR * w / (KB * T), 1e-9, 300)); above = w > min(s1.w_max, s2.w_max)
+    A3 = S3 * EVEXP2 ** 2 * 1e20 / ((s1.msd(T) + s2.msd(T)) / 3 * 1e-20)
     i, j = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
-    e = np.sqrt((w * dfdT(w, T))[i] * (w * dfdT(w, T))[j]) * HBAR
-    return float(0.5 * np.pi * (S3 * EVEXP2 ** 2 * 1e20) * np.sum(a1[i] * a2[j] * p[np.abs(i - j)] * e) * dw * dw)
+    for a, b in ((s1, s2), (s2, s1)):
+        ga, gb = (c(s.D * surface_factor(s)) / (3 * s.n) / w for s in (a, b))
+        pre = 2 * np.pi * HBAR / 8 * A3 / (a.m * b.m ** 2 * AMU ** 3) * dw * dw / (KB * T * T)
+        wa = ga * N * (HBAR * w) ** 2; up = gb * (1 + N)
+        for q, B in ((i + j + 1, 0.5 * up[i] * up[j]), (j - i - 1, (gb * N)[i] * up[j])):
+            ok = (q >= 0) & (q < n); v = wa[q[ok]] * B[ok]; h = above[q[ok]]
+            hi += pre * float(v[h].sum()); lo += pre * float(v[~h].sum())
+    return lo, hi
 
 
 class Contact:
@@ -737,11 +744,21 @@ class Contact:
         s3 = min(s1 * (m(T) / m(T1)) ** p, self.S)
         ws = min(self.s1.w_max, self.s2.w_max)
         g1, g2 = (x.G_reach(T, ws, s3 / self.S) for x in (self.s1, self.s2)); lim = max(g1 * g2 / (g1 + g2), el)
-        q = inelastic_flux(self.s1, self.s2, s3, T)
+        q, h = exchange_flux(self.s1, self.s2, s3, T)
         # a crossing exchanges energy with odds q : g against elastic passage through the same
         # bonds; where the bonds are the bottleneck the extra channel simply adds q
         g = float(np.sum(HBAR * W * dfdT(W, T) * golden_flux(self.s1, self.s2, self.S)) * DW)
-        return el, lim, q / (q + g + lim)
+        P = q / (q + g + lim)
+        if h > 0 and lim > el:
+            # vibrations above the cut-off of the softer solid have no elastic passage to compete
+            # with: they add their rate h, limited by what these vibrations bring to the contact
+            # (their part of the reachable radiation limit, in series with the other solid's) and
+            # by the room left below the limit of the contact
+            a, b = (self.s1, self.s2) if self.s1.w_max > self.s2.w_max else (self.s2, self.s1)
+            r, rb = a.G_reach(T, ws, s3 / self.S, ws), b.G_rad(T); r = r * rb / (r + rb)
+            h = h * r / (h + r); room = (1 - P) * (lim - el)
+            P += h * room / (h + room) / (lim - el) if room > 0 else 0.0
+        return el, lim, P
 
     def G(self, T):
         el, lim, P = self.parts(T)
