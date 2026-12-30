@@ -658,3 +658,12 @@ Kimling et al. also give Pt/sapphire 170 +- 10 and 145 +- 15; ours is 59, but on
 
 Screen, continued: H-terminated diamond with half the H removed, atoms relaxed, conducts better than with full coverage (5.4 against 4.6 at 300 K, Cu); the opposite order seen before came from the unrelaxed cell. Shifted
 copies of a HfN superlattice and of Cu/diamond agree with the originals within 0.4%.
+
+**Rest of the screen (30 Dec 2026).** All queued structures ran without a crash; nothing was measured for these exact cells, so the values only show that no reading is broken. Two more problems were found:
+
+* **Out of time on a large crystal cell.** A lead that is a random alloy (100 atoms, no symmetry, 400 displacements) took 3003 s on two CPU threads, beyond the harness's 900 s per structure, which counts as unanswered. After three
+  displacements the time is now projected; above 300 s the crystal becomes a Debye solid with its own density and mean square frequency, as cells above 150 atoms already are. The contact probe gets only what is left of 720 s. The
+  stand-in is crude (for this unrelaxed alloy its flux is about 7 times the full calculation's) and not stored. It is meant for a run that has lost its GPU; the time on a GPU was not measured.
+* **A metal on its own compound.** NiAl/Al counted as one metal because the most frequent element was compared. Compositions are compared now, and a compound's electrons are the mean over its atoms.
+
+None of 91 stored contacts changes.

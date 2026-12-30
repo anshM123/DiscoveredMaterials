@@ -100,7 +100,7 @@ used.
 
 * MACE-OMAT-0 weights (trained on OMat24, DFT; used as published).
 * Literature electron–phonon couplings g and lattice conductivities κ_p of metals, Sommerfeld coefficients and Fermi
-  velocities (metal/metal contacts only), cited in `tbc/materials.py`. A metal without tabulated data is taken as a free-electron gas at its own atomic density
+  velocities (metal/metal contacts only), cited in `tbc/materials.py`. A compound or alloy takes the mean over its atoms. A metal without tabulated data is taken as a free-electron gas at its own atomic density
   (1 to 5 electrons per atom for main-group metals, 2 for d and f metals); that is an order-of-magnitude estimate: for eleven tabulated metals it gives 0.2 to 1.1 of the tabulated electron flux.
 * Molecular layers: sound velocities of a glassy polymer (PMMA, 2690 and 1340 m/s) at the layer's own density.
 * Numerical choices: probe amplitude 0.02 Å, coupling range 5 Å, 12 random samples per contact (fixed seeds; at least 3 where the time limit does not allow 12), layer
@@ -236,7 +236,7 @@ python /challenge/score.py --set public --json /workspace/results/public_score.j
 ```
 
 The time per structure is limited to about 10 minutes on a CPU by taking fewer than 12 samples. Late in a long run contacts are sampled 3 times (after 1.5 h), once (after 2.6 h) or not at all (after 3.5 h), so that
-every structure is answered within the 4 h limit. Runs without network access. The GPU is checked once against the CPU's forces; after any GPU error (memory, driver, wrong numbers) the
+every structure is answered within the 4 h limit. A crystal cell whose phonons would take more than 300 s on the machine at hand (a large cell without symmetry, on a CPU) is replaced by a Debye solid with its density and mean square frequency; this is crude. Runs without network access. The GPU is checked once against the CPU's forces; after any GPU error (memory, driver, wrong numbers) the
 structure is finished on the CPU. On a GPU a structure needs roughly 100–300 MACE force calls on at most 2,600 atoms plus the
 phonons of crystals not seen before; on 4 CPU cores it takes 3–10 minutes.
 AI use: code and analysis were developed with Claude (Anthropic) as a coding agent under the authors' direction.

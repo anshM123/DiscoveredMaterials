@@ -511,3 +511,32 @@ def test_rigid_molecule_coupling_sums_over_its_atoms():
             assert abs(S * 144 - want) < 1e-3 * want
     finally:
         m.sp.mace = keep
+
+
+def _metal(element, n, composition=None):
+    s = m.debye_solid(n, 60.0, 5000.0, 2800.0, element)
+    s.metal, s.element, s.disordered = True, element, False
+    if composition:
+        s.composition = composition
+    return s
+
+
+def test_metal_joined_to_its_own_compound_has_a_contact():
+    al, nial, cu = _metal("Al", 6.0e28), _metal("Al", 8.4e28, {"Al": 0.5, "Ni": 0.5}), _metal("Cu", 8.5e28)
+    g = lambda a, b: m.conductance(a, b, [a, b], [20.0, 20.0], [None], 300.0)
+    assert g(al, al) == pytest.approx(m.electron_flux(al, 300.0) / 4)       # same metal: no contact
+    assert g(al, nial) < 0.8 * g(al, al)                                     # its compound: a contact
+    assert 2e9 < g(al, cu) < 2e10                                            # Al/Cu: about 4e9 measured
+
+
+def test_slow_crystal_gets_a_stand_in_that_is_not_stored(tmp_path, monkeypatch):
+    from ase.build import bulk
+    from ase.calculators.emt import EMT
+    from ase.io import write
+    import structure_phonons as sp
+    monkeypatch.setattr(sp, "CACHE", str(tmp_path / "cache")); monkeypatch.setattr(sp, "_MEM", {})
+    monkeypatch.setattr(sp, "mace", lambda dtype="float64": EMT()); monkeypatch.setattr(sp, "SLOW", 0.0)
+    a = bulk("Cu", cubic=True).repeat((2, 2, 2)); a.symbols[[0, 5, 11, 18, 26]] = "Au"; a.rattle(0.02, seed=1)
+    f = str(tmp_path / "alloy.cif"); write(f, a); d = sp.crystal(f)
+    assert d["stand_in"] and np.isfinite(d["M"]).all() and d["vL"] > 0
+    assert sp.with_fc(f) is None and not list(tmp_path.glob("cache/*.npz"))

@@ -1083,6 +1083,7 @@ def start_at_left(at, left, right):
 
 def analyse(cif_path, context, budget=None):
     from gc05 import read
+    start = time.time()
     at = read(cif_path); at.info["periodic"] = bool(context.get("periodic_along_c"))
     if at.info["periodic"]:
         at.wrap()
@@ -1097,6 +1098,8 @@ def analyse(cif_path, context, budget=None):
     else:
         runs, lb = segment(at, left, right)
     runs = split_open(at, runs)
+    if budget:                                               # the harness stops a structure after 900 s
+        budget = min(budget, max(60.0, 720.0 - (time.time() - start)))
     probe = Probe(at, budget)
     solids, thick = [], []
     for r in runs:
@@ -1107,7 +1110,8 @@ def analyse(cif_path, context, budget=None):
         else:
             s, t = (SL if r[0] == "L" else SR), r[2] - r[1]
         s.metal = is_metallic(np.array(at.get_chemical_symbols())[r[3]])
-        s.element = Counter(np.array(at.get_chemical_symbols())[r[3]]).most_common(1)[0][0]
+        mix = Counter(np.array(at.get_chemical_symbols())[r[3]]); s.element = mix.most_common(1)[0][0]
+        s.composition = {x: c / sum(mix.values()) for x, c in mix.items()}
         solids.append(s); thick.append(t)
     pairs = [(k, k + 1) for k in range(len(runs) - 1)]
     pure = dict(L=set(left.get_chemical_symbols()), R=set(right.get_chemical_symbols()))
@@ -1180,13 +1184,24 @@ VALENCE = dict({x: 1 for x in "Li Na K Rb Cs Cu Ag Au".split()}, **{x: 3 for x i
 
 
 def electron_flux(s, T):
+    """Z of a metal; for a compound or an alloy the mean over its atoms at its own atomic density."""
+    comp = getattr(s, "composition", None) or {str(getattr(s, "element", s.name)): 1.0}
+    return sum(c * _electron_flux(x, s.n, T) for x, c in comp.items())
+
+
+def same_metal(s, t):
+    """One metal on both sides of a contact: compositions equal within 10 atomic percent."""
+    a, b = (getattr(s, "composition", None) or {str(s.element): 1.0} for s in (s, t))
+    return sum(abs(a.get(x, 0) - b.get(x, 0)) for x in {*a, *b}) / 2 < 0.1
+
+
+def _electron_flux(x, n_at, T):
     """Z = gamma T v_F of a metal (W m^-2 K^-1), gamma per volume: literature values where `materials.py`
     has them, otherwise a free-electron gas at the crystal's own atomic density."""
     import materials as M
-    x = str(getattr(s, "element", s.name))
     if x in M.SOMMERFELD:
-        return M.SOMMERFELD[x] * 1e-3 * s.n / 6.02214076e23 * T * M.FERMI_V.get(x, M.FERMI_V_NOMINAL)
-    n, me, kB = VALENCE.get(x, 2) * s.n, 9.1093837e-31, 1.380649e-23
+        return M.SOMMERFELD[x] * 1e-3 * n_at / 6.02214076e23 * T * M.FERMI_V.get(x, M.FERMI_V_NOMINAL)
+    n, me, kB = VALENCE.get(x, 2) * n_at, 9.1093837e-31, 1.380649e-23
     v = HBAR * (3 * np.pi ** 2 * n) ** (1 / 3) / me
     return np.pi ** 2 * kB ** 2 * n / (me * v) * T
 
@@ -1201,7 +1216,7 @@ def conductance(SL, SR, solids, thick, contacts, T):
     if not real:
         # metals only: electrons cross the contacts (electron diffuse mismatch, Gundrum et al. 2005)
         Z = [electron_flux(s, T) for s in solids]
-        R = sum((a + b) / (a * b) * 4 for a, b, s, t in zip(Z[:-1], Z[1:], solids[:-1], solids[1:]) if str(s.element) != str(t.element))
+        R = sum((a + b) / (a * b) * 4 for a, b, s, t in zip(Z[:-1], Z[1:], solids[:-1], solids[1:]) if not same_metal(s, t))
         return 1 / R if R > 0 else Z[0] / 4
     inner = []
     for k in range(1, len(solids) - 1):

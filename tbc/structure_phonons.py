@@ -87,6 +87,8 @@ def crystal(path, verbose=True):
     out = _find(form, fp)
     if out is None:
         t = time.time(); r = _compute(p); r["fp"] = fp
+        if r.get("stand_in"):                                # for lack of time: not stored
+            _MEM[h] = r; return r
         os.makedirs(CACHE, exist_ok=True); out = os.path.join(CACHE, f"{form}_{h[:12]}.npz")
         np.savez_compressed(out, **r)
         if verbose:
@@ -105,7 +107,9 @@ def with_fc(path):
     d = crystal(path)
     if "fc" in d and np.allclose(d["cell"], p.cell.array, atol=0.02):
         return d
-    r = _compute(p); r["fp"] = d["fp"]; return r
+    if d.get("stand_in"):                                    # no time for the full crystal
+        return None
+    r = _compute(p); r["fp"] = d["fp"]; return None if r.get("stand_in") else r
 
 
 def cut_coupling(ph, p):
@@ -130,6 +134,7 @@ def cut_coupling(ph, p):
 
 
 MAX_CELL = 150           # atoms: beyond this the solid is treated as disordered (Debye)
+SLOW = 300.0             # s: crystals whose displacements would take longer on this machine as well
 
 
 def _compute_disordered(p):
@@ -168,7 +173,11 @@ def _compute(p):
     calc = mace(); ideal = ph.supercell
     f0 = Atoms(ideal.symbols, cell=ideal.cell, scaled_positions=ideal.scaled_positions, pbc=True)
     f0.calc = calc; f0 = f0.get_forces(); F = []
-    for s in ph.supercells_with_displacements:
+    todo = ph.supercells_with_displacements; t0 = time.time()
+    for k, s in enumerate(todo):
+        if k == 3 and (time.time() - t0) / 3 * len(todo) > SLOW:      # e.g. a random alloy on a slow CPU: the harness
+            print(f"[phonons] {len(p)} atoms/cell, {len(todo)} displacements: too slow here, Debye solid instead", flush=True)
+            return dict(_compute_disordered(p), stand_in=True)        # stops a structure after 900 s
         a = Atoms(s.symbols, cell=s.cell, scaled_positions=s.scaled_positions, pbc=True); a.calc = calc
         f = a.get_forces() - f0; F.append(f - f.mean(0))
     ph.forces = F; ph.produce_force_constants(); ph.symmetrize_force_constants()
