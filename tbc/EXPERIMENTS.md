@@ -636,4 +636,5 @@ Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is n
   ones included, has such a gap (official maximum 2.5 A).
 * **Layers of small molecules.** Water between Si and Au gave 0.03 MW/m^2K (Kapitza lengths of 3 to 12 nm, about 55 to 200, are measured at solid/water contacts, Ge et al. 2006): the sound speed came from the stiff bonds inside the
   molecules. Separate small molecules (`molecules()`) now move as rigid bodies: speed, thermal motion and coupling are those of whole molecules, from the same forces, nothing fitted. Only files with such molecules change; the 18 official
-  ones have none (polymer chains keep their own rule). Recomputed values: running.
+  ones have none (polymer chains keep their own rule). Recomputed: water 0.03 -> 5.2 at 300 K (two contacts in series,
+  random unrelaxed water, no dispersion forces), still about ten times too low; C60 3.7 -> 1.0, no measurement at hand.
