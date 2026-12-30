@@ -1,0 +1,17 @@
+{
+ "note": "Measured conductances at 300 K (MW/m2K), written down before the model was run on these structures (30 Dec 2026). Structures are built by us and relaxed with MACE. Equations as in commit fbd5ced. A range means several samples or a range given by the paper.",
+ "sources": {
+  "khan": "Khan et al., ACS Appl. Mater. Interfaces 14, 36178 (2022), doi:10.1021/acsami.2c01351; sputtered films unless noted",
+  "jeong": "Jeong et al., Phys. Rev. Applied 5, 014009 (2016)",
+  "wilson": "Wilson et al., Phys. Rev. B 91, 115414 (2015); about 500 at ambient pressure as quoted in arXiv:1912.03588"
+ },
+ "values": {
+  "TiN/diamond(100)": [500, 550, "khan"], "HfN/diamond(100)": [150, 150, "khan"],
+  "TiN/3C-SiC(100)": [230, 230, "khan"], "HfN/3C-SiC(100)": [170, 230, "khan"], "TiN/Ge(100)": [200, 200, "khan"],
+  "TiN/MgO(100)": [550, 550, "khan"], "TiN/sapphire(0001)": [350, 350, "khan"], "HfN/sapphire(0001)": [140, 140, "khan"],
+  "TiN/AlN(0001)": [450, 800, "khan; 800 is the epitaxial MBE sample"], "HfN/AlN(0001)": [170, 300, "khan"], "HfN/GaN(0001)": [170, 300, "khan"],
+  "Au/sapphire(0001)": [60, 70, "jeong"], "Cu/sapphire(0001)": [180, 180, "jeong"], "Cr/sapphire(0001)": [390, 390, "jeong"],
+  "Al/MgO(100)": [500, 500, "wilson"]
+ },
+ "trends": ["Cu > Au on sapphire, more than 2 times", "Cr > Cu on sapphire", "TiN > HfN on every crystal", "TiN and HfN on diamond are not lower than on Ge"]
+}
