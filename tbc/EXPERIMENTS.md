@@ -621,7 +621,7 @@ used in every contact, couplings S unchanged. All 34 published points: typical f
 measured), with the film at 105 K on a 10 K substrate the elastic flux is 20: strain and conditions explain only part of that miss. Public, all 12 samples: Al/Si +2, -6, -7, -8, -14, -18, -23% (now +10 ... -16), fails; Al/GaN +11 ... -14%;
 Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is not used for selected structures only. Nitride pairs were compared without the k_par rule.
 
-### Voids and glass on a crystal of the same oxide (30 Dec 2026): model changed, official run pending
+### Voids and glass on a crystal of the same oxide (30 Dec 2026): model changed, official run passed (end of this section)
 
 56 new structure types were screened for how they are split into layers. Two misreads:
 * **Voids at the contact.** Al/Si with the metal missing over half of the area gave 342 at 300 K (full contact about 385). `touching()` now measures the touching share of the area from the atoms (0.52 there) and the contact conducts on
@@ -667,3 +667,7 @@ copies of a HfN superlattice and of Cu/diamond agree with the originals within 0
 * **A metal on its own compound.** NiAl/Al counted as one metal because the most frequent element was compared. Compositions are compared now, and a compound's electrons are the mean over its atoms.
 
 None of 91 stored contacts changes.
+
+**Official public run with all eight fixes (30 Dec 2026, commit 8ff50e0, 4 CPU cores, no network):** 4 of 4, eligible, 18 of 18 answered, 1 h 54 min. Al/Si +10, +2, +1, +1, -6, -10, -16%; Al/GaN +11, +8, +6, +8, +6, -0, -13%;
+TiC 1.53; Ti 1.57, Ni 1.73. Al/Si, Cu/diamond and the TiC structures repeat the previous run to 0.001%; Al/GaN moves by up to 1%, the polymer stacks by up to 4%. The polymer stacks and Al/GaN do not reach 12 samples within the time limit on this
+machine, so their sample count differs from run to run; one PMMA contact also has a touching share of 0.98. The higher Ti ratio is not an improvement: with all 12 samples it is 1.53.
