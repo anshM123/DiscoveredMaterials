@@ -711,3 +711,13 @@ It is out because a public curve would leave its band. The public data were in v
 which looked acceptable, but a stiff light crystal on a soft heavy one is overestimated: summed transmission 9.8 (18 A), 4.7 (32 A), 3.1 (65 A) for a strong bond, 2.1 / 1.4 / 1.0 for a weak one, and above the strict bound min(N1, N2) at some
 frequencies. The damped layers respond at frequencies where the crystal has no waves. For TiN/MgO(100) the thin cell gave 639 MW/m^2K, the Green's function with semi-infinite crystals (`data/agf/TiN100_MgO100.json`) 394; the model gives
 430. No result of the thin cells is used.
+
+**Is the elastic part of the contact formula wrong? No, on the two pairs checked so far.** Green's function with semi-infinite crystals (`agf.py`, coherent 1x1 cells, in-plane lattice of the substrate) against the elastic part of the model at
+300 K: TiN/MgO(100) 394 against 414, Al/MgO(100) 293 against 275 MW/m^2K. The measured values are higher (550 and about 500), so what is missing there is not elastic transport through a perfect contact. A channel that adds it for every
+contact was tried before and overshoots Al/sapphire.
+
+**How well can these 15 values be predicted at all?** Khan et al. repeat some pairs. TiN/diamond: 550, 500, 320. TiN/AlN: 800 (MBE), 450 three times, 400, 700 (ceramic). TiN/SiC: 230 (3C), 250 to 350 (4H, 6H). They see disordered growth at sputtered TiN/AlN
+and put its cost at about 0.75 nm of amorphous material, independent of surface treatment. The pooled spread is 0.27 in ln G (few samples, some prepared differently on purpose). With that spread a perfect model of the clean contact would
+get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 15. The model gets 8, 12, 14. This set therefore cannot show a further improvement, and
+pushing it to 15 of 15 would fit the samples, not the physics. It does not excuse the small lead over the mismatch baseline (7, 9, 14): the set cannot separate the two well either.
+Our target for TiN/diamond (500 to 550) left out the wet-etched sample at 320; the score is not changed for that.
