@@ -703,6 +703,11 @@ Structure caveats: the first Cr/sapphire cell drifted 5 A apart during relaxatio
 | blind set within 20 / 30 / 50% (14 contacts, without Cr) | 7 / 11 / 13 | 11 / 12 / 13 |
 | literature set within 20 / 30% (25 points) | 11 / 16 | 11 / 15 |
 | Al/GaN, 100 to 700 K, stored contacts | +12 ... -12% | +26 ... -7%, above 20% at 100, 200 and 400 K |
-| exact transmission of three real cells with scaled bonds | - | nearer for Al/MgO and Au/MgO, further for HfN/SiC |
+| exact transmission of three real cells with scaled bonds | - | withdrawn, see below |
 
-It is out because a public curve would leave its band and the exact cells do not decide for it. The public data were in view for that decision, and the blind set was no longer blind when the variant was scored on it.
+It is out because a public curve would leave its band. The public data were in view for that decision, and the blind set was no longer blind when the variant was scored on it.
+
+**Withdrawn: "exact" transmission of thin cells.** The blind cells were cut to 18 A and given absorbing outer layers (local damping) to get their harmonic conductance directly. A perfect crystal came out at 0.82 of its channel count,
+which looked acceptable, but a stiff light crystal on a soft heavy one is overestimated: summed transmission 9.8 (18 A), 4.7 (32 A), 3.1 (65 A) for a strong bond, 2.1 / 1.4 / 1.0 for a weak one, and above the strict bound min(N1, N2) at some
+frequencies. The damped layers respond at frequencies where the crystal has no waves. For TiN/MgO(100) the thin cell gave 639 MW/m^2K, the Green's function with semi-infinite crystals (`data/agf/TiN100_MgO100.json`) 394; the model gives
+430. No result of the thin cells is used.
