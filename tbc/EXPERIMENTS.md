@@ -712,7 +712,7 @@ which looked acceptable, but a stiff light crystal on a soft heavy one is overes
 frequencies. The damped layers respond at frequencies where the crystal has no waves. For TiN/MgO(100) the thin cell gave 639 MW/m^2K, the Green's function with semi-infinite crystals (`data/agf/TiN100_MgO100.json`) 394; the model gives
 430. No result of the thin cells is used.
 
-**Is the elastic part of the contact formula wrong? No, on the two pairs checked so far.** Green's function with semi-infinite crystals (`agf.py`, coherent 1x1 cells, in-plane lattice of the substrate) against the elastic part of the model at
+**Is the elastic part of the contact formula wrong? Not for TiN/MgO and Al/MgO; yes for TiN/SiC (next paragraph but two).** Green's function with semi-infinite crystals (`agf.py`, coherent 1x1 cells, in-plane lattice of the substrate) against the elastic part of the model at
 300 K: TiN/MgO(100) 394 against 414, Al/MgO(100) 293 against 275 MW/m^2K. The measured values are higher (550 and about 500), so what is missing there is not elastic transport through a perfect contact. A channel that adds it for every
 contact was tried before and overshoots Al/sapphire.
 
@@ -721,3 +721,28 @@ and put its cost at about 0.75 nm of amorphous material, independent of surface 
 get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 9. The model gets 8, 12, 14. This set therefore cannot show a further improvement, and
 pushing it to 15 of 15 would fit the samples, not the physics. It does not excuse the small lead over the mismatch baseline (7, 9, 14): the set cannot separate the two well either.
 Our target for TiN/diamond (500 to 550) left out the wet-etched sample at 320; the score is not changed for that.
+
+**TiN/SiC: the elastic part is 2.5 times too high.** Formula and Green's function on the same interface, with S and K taken from the same force constants (300 K, MW/m^2K):
+
+| interface | S | exact | formula | mismatch |
+|---|---|---|---|---|
+| Al/MgO(100), both sides | 1.23 | 289 | 290 | 351 |
+| TiN/3C-SiC(100), C side | 2.8 | 128 | 345 | 445 |
+| TiN/3C-SiC(100), Si side | 12.2 | 160 | 402 | 445 |
+
+(Two atoms of this cell changed coordination in the relaxation; the check still marks the run valid.) The bonds are not the limit there, the mismatch flux is: it counts 6 to 9 THz (221, exact 49) and 12 to 18 THz (102, exact 18) as
+shared, while the modes hardly convert. Sharing the channels at each k_par gives 323, still far too high.
+
+**Exact transport inside the entry for lattice-matched contacts: considered, not adopted.** Replacing the elastic part by the Green's function result and keeping our inelastic part:
+
+| 300 K | measured | model | exact + inelastic |
+|---|---|---|---|
+| TiN/MgO | 550-700 | 430 | 411 |
+| TiN/SiC | 230 (4H, 6H: 250-350) | 347 | 170 |
+| Al/MgO | about 500 | 342 | 358 |
+| AlN/GaN | 320-490 | 347 | 320 |
+| GaN/4H-SiC | 230-305 | 286 | 183 |
+| AlN/4H-SiC | 470 | 607 | 498 |
+
+Two of six within 20% either way (the pairs change: GaN/SiC is lost by a hair, AlN/SiC gained); the rms of ln(ratio) falls from 0.29 to 0.24. The exact version is low or at the lower edge for five of the six, so what it lacks is heat carried by
+anharmonic processes, for which we have no better expression. It would also need many more MACE evaluations per file and applies to lattice-matched cells only.
