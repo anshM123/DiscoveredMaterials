@@ -671,3 +671,38 @@ None of 91 stored contacts changes.
 **Official public run with all eight fixes (30 Dec 2026, commit 8ff50e0, 4 CPU cores, no network):** 4 of 4, eligible, 18 of 18 answered, 1 h 54 min. Al/Si +10, +2, +1, +1, -6, -10, -16%; Al/GaN +11, +8, +6, +8, +6, -0, -13%;
 TiC 1.53; Ti 1.57, Ni 1.73. Al/Si, Cu/diamond and the TiC structures repeat the previous run to 0.001%; Al/GaN moves by up to 1%, the polymer stacks by up to 4%. The polymer stacks and Al/GaN do not reach 12 samples within the time limit on this
 machine, so their sample count differs from run to run; one PMMA contact also has a touching share of 0.98. The higher Ti ratio is not an improvement: with all 12 samples it is 1.53.
+
+### Blind test: 15 measured metal contacts (30 Dec 2026)
+
+Targets were committed (`data/reference/blind_metals_2026_12_30.json`, e423f01) before the model was run on these structures; equations as in fbd5ced. 300 K, MW/m^2K; "mismatch" is the diffuse mismatch flux from the same MACE phonons.
+
+| contact | measured | model | mismatch | | contact | measured | model | mismatch |
+|---|---|---|---|---|---|---|---|---|
+| TiN/diamond | 500-550 | 299 | 392 | | TiN/AlN | 450-800 | 510 | 520 |
+| HfN/diamond | 150 | 127 | 204 | | HfN/AlN | 170-300 | 167 | 217 |
+| TiN/SiC | 230 | 347 | 445 | | HfN/GaN | 170-300 | 179 | 182 |
+| HfN/SiC | 170-230 | 150 | 221 | | Au/sapphire | 60-70 | 44 | 97 |
+| TiN/Ge | 200 | 145 | 218 | | Cu/sapphire | 180 | 143 | 266 |
+| TiN/MgO | 550 | 430 | 498 | | Cr/sapphire | 390 | 458 | 458 |
+| TiN/sapphire | 350 | 339 | 472 | | Al/MgO | 500 | 342 | 351 |
+| HfN/sapphire | 140 | 122 | 209 | | | | | |
+
+| within | 20% | 30% | 50% | rms of ln(ratio) |
+|---|---|---|---|---|
+| model | 8 of 15 | 12 | 14 | 0.30 |
+| mismatch | 7 of 15 | 9 | 14 | 0.31 |
+
+**The model is hardly better than the mismatch baseline here**, far less than on the literature set seen during development (22 against 13 of 35 within 20%). It is 17% low on average (mismatch: 11% high). The trends written down
+beforehand hold (Cu > Au more than 2 times, Cr > Cu, TiN > HfN on five crystals, TiN on diamond above Ge); HfN on Ge was not built, so that half is untested.
+Structure caveats: the first Cr/sapphire cell drifted 5 A apart during relaxation and gave no contact, so it was rebuilt from an energy scan of the gap; the Cu cell uses a (100) face because the (111) cell failed to build.
+
+**Bond passage t/(1+t) -> t/(1+t/4)^2: tested, not adopted** (`variants/bond_passage.patch`). N1 channels joined to N2 by random bonds transmit Tr 4XX+/(1+XX+)^2; averaged numerically this lies above t/(1+t) (0.65 against 0.50 at t = 1). For and against:
+
+| | t/(1+t) | variant |
+|---|---|---|
+| blind set within 20 / 30 / 50% (14 contacts, without Cr) | 7 / 11 / 13 | 11 / 12 / 13 |
+| literature set within 20 / 30% (25 points) | 11 / 16 | 11 / 15 |
+| Al/GaN, 100 to 700 K, stored contacts | +12 ... -12% | +26 ... -7%, above 20% at 100, 200 and 400 K |
+| exact transmission of three real cells with scaled bonds | - | nearer for Al/MgO and Au/MgO, further for HfN/SiC |
+
+It is out because a public curve would leave its band and the exact cells do not decide for it. The public data were in view for that decision, and the blind set was no longer blind when the variant was scored on it.
