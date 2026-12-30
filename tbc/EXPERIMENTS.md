@@ -718,6 +718,6 @@ contact was tried before and overshoots Al/sapphire.
 
 **How well can these 15 values be predicted at all?** Khan et al. repeat some pairs. TiN/diamond: 550, 500, 320. TiN/AlN: 800 (MBE), 450 three times, 400, 700 (ceramic). TiN/SiC: 230 (3C), 250 to 350 (4H, 6H). They see disordered growth at sputtered TiN/AlN
 and put its cost at about 0.75 nm of amorphous material, independent of surface treatment. The pooled spread is 0.27 in ln G (few samples, some prepared differently on purpose). With that spread a perfect model of the clean contact would
-get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 15. The model gets 8, 12, 14. This set therefore cannot show a further improvement, and
+get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 9. The model gets 8, 12, 14. This set therefore cannot show a further improvement, and
 pushing it to 15 of 15 would fit the samples, not the physics. It does not excuse the small lead over the mismatch baseline (7, 9, 14): the set cannot separate the two well either.
 Our target for TiN/diamond (500 to 550) left out the wet-etched sample at 320; the score is not changed for that.
