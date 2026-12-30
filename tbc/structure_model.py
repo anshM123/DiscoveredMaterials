@@ -662,6 +662,32 @@ def glassy_part(at, zlo, zhi, els):
     return t * 1e-10 if t > 3.0 else 0.0                       # one rippled plane is no glass
 
 
+def touching(at, zc, half=8.0, r0=3.0, rim=1.5, h=0.6):
+    """Share of the area on which two solids touch, from the voids within half (A) of the contact zc.
+    A point farther than r0 from every atom lies in a void (a single vacancy or the gap of a van der
+    Waals contact is smaller); the void reaches to rim, half a bond, from the atoms around it."""
+    from scipy.spatial import cKDTree
+    c = at.cell.array; z = at.positions[:, 2]; q = np.abs(z - zc) < half + 7
+    if q.sum() < 10 or abs(c[0, 2]) + abs(c[1, 2]) > 1e-3 or np.abs(c[2, :2]).max() > 1e-3 and at.info.get("periodic"):
+        return 1.0
+    f = np.linalg.solve(c[:2, :2].T, at.positions[q, :2].T).T % 1.0; zz = z[q]
+    im = np.array([(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    P = np.concatenate([np.c_[(f + k) @ c[:2, :2], zz] for k in im]); tree = cKDTree(P)
+    n = [max(4, int(np.ceil(np.linalg.norm(c[k]) / h))) for k in (0, 1)]
+    g = np.stack(np.meshgrid(np.arange(n[0]) / n[0], np.arange(n[1]) / n[1], indexing="ij"), -1).reshape(-1, 2)
+    hs = np.arange(max(zc - half, zz.min() + 1), min(zc + half, zz.max() - 1), h); xy = g @ c[:2, :2]
+    pts = np.concatenate([np.c_[xy, np.full(len(xy), x)] for x in hs]) if len(hs) else np.zeros((0, 3))
+    d = tree.query(pts)[0] if len(pts) else np.zeros(0); v = d > r0
+    if not v.any():
+        return 1.0
+    V, rv = pts[v], d[v] - rim; Vi = np.concatenate([V + np.r_[k @ c[:2, :2], 0] for k in im]); ri = np.tile(rv, len(im))
+    big = cKDTree(Vi); void = 0.0
+    for x in hs:
+        w = np.c_[xy, np.full(len(xy), x)]; near = big.query_ball_point(w, ri.max())
+        void = max(void, np.mean([len(k) > 0 and (np.linalg.norm(Vi[k] - w[m], axis=1) < ri[k]).any() for m, k in enumerate(near)]))
+    return 1.0 if void > 0.95 else float(1.0 - void)            # solids apart everywhere: left to the coupling
+
+
 # ------------------------------------------------------------------ contact
 def surface_factor(s):
     """Local density of states of the outermost atom relative to the bulk. The golden rule
@@ -702,7 +728,11 @@ class Contact:
     S3: its thermal modulation at T1 and T2; mix: disordered zone; K: collective normal and
     shear stiffness (N/m^3)."""
 
-    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None, flux=None, glass=()):
+    def __init__(self, s1, s2, S=None, S3=None, mix=None, Reph=None, K=None, flux=None, glass=(), area=1.0):
+        # solids that touch on a part of the area only: S, S3 and K hold per touching area
+        self.area = area
+        if area < 1.0:
+            S, S3, K = (None if x is None else tuple(y / area for y in x) if isinstance(x, tuple) else x / area for x in (S, S3, K))
         self.glass = glass                                   # [(thickness, solid)] amorphous part of a crystal
         self.s1, self.s2, self.S, self.S3, self.mix, self.Reph, self.K = s1, s2, S, S3, mix, Reph, K
         M1, M2 = s1.M, s2.M
@@ -750,7 +780,7 @@ class Contact:
 
     def G(self, T):
         el, lim, P = self.parts(T)
-        R = 1 / ((1 - P) * el + P * lim)
+        R = 1 / ((1 - P) * el + P * lim) / getattr(self, "area", 1.0)
         if DISORDER and self.mix and self.mix[2]:
             # bonding disorder: the mixed zone conducts like a glass of the two solids
             R += self.mix[0] * 0.5 * (1 / k_min(self.s1, T) + 1 / k_min(self.s2, T))
@@ -974,10 +1004,16 @@ def analyse(cif_path, context, budget=None):
             except Exception as e:
                 log("contact probe failed:", type(e).__name__, str(e)[:160]); S = S3 = K = None
         mx = mixing(at, (els[a], els[b]), planes[len(planes) // 2], zlo=runs[a][1], zhi=runs[b][2]) if "M" not in (runs[a][0], runs[b][0]) else None
-        contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} and (alike or mx is None) else None))
+        # free volume inside a molecular layer is part of its density, not a void at the contact
+        f = 1.0 if getattr(A, "molecular", False) or getattr(B, "molecular", False) else touching(at, planes[len(planes) // 2])
+        if f < 1.0 and R is not None and bv is not None:     # the bonds of the touching part
+            bv = bv / np.sqrt(f); R = ElectronPhonon(block, bv, *((A, B) if A.metal else (B, A)))
+        contacts.append(Contact(A, B, S, S3, mx, R, K, flux if {runs[a][0], runs[b][0]} == {"L", "R"} and (alike or mx is None) else None, area=f))
         # a crystal may be amorphous next to the contact (sputtered, bonded or implanted surfaces)
         g = []
-        for k, lo, hi in ((a, runs[a][1], (runs[a][2] + runs[b][1]) / 2), (b, (runs[a][2] + runs[b][1]) / 2, runs[b][2])):
+        mid = (runs[a][2] + runs[b][1]) / 2                  # a zone between the crystals: shared if both can be the glass
+        both = all(runs[k][0] in pure and not solids[k].metal and els[a] & els[b] for k in (a, b))
+        for k, lo, hi in ((a, runs[a][1], mid if both else runs[b][1]), (b, mid if both else runs[a][2], runs[b][2])):
             if runs[k][0] in pure and not solids[k].metal:
                 t = glassy_part(at, lo + (4 if k == 0 else 0), hi - (4 if k == len(runs) - 1 else 0), pure[runs[k][0]])
                 g += [(t, solids[k])] if t > 0 else []

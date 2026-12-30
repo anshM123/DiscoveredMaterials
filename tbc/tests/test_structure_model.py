@@ -390,3 +390,30 @@ def test_metals_exchange_heat_through_electrons():
         assert 4e9 < G(Al, X, 300) < 1e10 and abs(G(Al, X, 300) / G(Al, X, 100) - 3) < 1e-6
         assert G(Al, X, 300) == G(X, Al, 300)
     assert G(Cu, Cu, 300) > G(Al, Cu, 300)
+
+
+def test_voids_reduce_the_touching_area():
+    """A contact open on half of the area counts as half; single vacancies and gaps of weak contacts do not."""
+    import numpy as np
+    from ase.build import bulk
+    import structure_model as m
+    al = bulk("Al", "fcc", a=4.05, cubic=True).repeat((4, 4, 10)); al.positions[:, 2] += 10; al.set_cell([16.2, 16.2, 61]); zc = 30.0
+    al.info["periodic"] = False
+    z = al.positions[:, 2]
+    assert m.touching(al, zc) == 1.0
+    assert m.touching(al[np.arange(len(al)) != int(np.argmin(np.linalg.norm(al.positions - [8, 8, 30], axis=1)))], zc) == 1.0
+    apart = al.copy(); apart.positions[z > zc, 2] += 1.2
+    assert m.touching(apart, zc) == 1.0
+    hole = al[~((np.abs(z - zc) < 4) & (al.positions[:, 0] < 8.0))]
+    assert 0.4 < m.touching(hole, zc) < 0.65
+
+
+def test_touching_area_scales_the_contact():
+    """Patches of a strong contact conduct in proportion to their area; S is counted per touching area."""
+    import types
+    import numpy as np
+    import structure_model as m
+    s = m.debye_solid(6e28, 27.0, 6400.0, 3100.0, "a"); t = m.debye_solid(5e28, 28.0, 8400.0, 5800.0, "b")
+    full = m.Contact(s, t, 2.0, (0.4, 1.0)); half = m.Contact(s, t, 1.0, (0.2, 0.5), area=0.5)
+    for T in (100, 300, 700):
+        assert abs(half.G(T) / full.G(T) - 0.5) < 1e-6

@@ -620,3 +620,11 @@ Trigger: Pb in our Pb/Si cell was 6.7% too dense, w_max 3.0 THz (Pb/clean Si 35 
 used in every contact, couplings S unchanged. All 34 published points: typical factor 1.38 -> 1.42, within 20% 17 -> 17, within 30% 23 -> 23; on Si 1.32 -> 1.31, on diamond 1.67 -> 1.84. Pb/clean Si 35 -> 26 at 100 K (at most 4
 measured), with the film at 105 K on a 10 K substrate the elastic flux is 20: strain and conditions explain only part of that miss. Public, all 12 samples: Al/Si +2, -6, -7, -8, -14, -18, -23% (now +10 ... -16), fails; Al/GaN +11 ... -14%;
 Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is not used for selected structures only. Nitride pairs were compared without the k_par rule.
+
+### Voids and glass on a crystal of the same oxide (30 Dec 2026): model changed, official run pending
+
+56 new structure types were screened for how they are split into layers. Two misreads:
+* **Voids at the contact.** Al/Si with the metal missing over half of the area gave 342 at 300 K (full contact about 385). `touching()` now measures the touching share of the area from the atoms (0.52 there) and the contact conducts on
+  that share, with S per touching area. Official structures: 1.00 (one PMMA contact 0.98; molecular layers are left out, their free volume is part of their density).
+* **Glassy oxide on a crystal of the same oxide, next to a metal** (11 A of a-Al2O3 between sapphire and Al): the unlabelled zone was split in the middle and the metal's half dropped, 5.5 of 11 A counted. It now belongs to the crystal
+  that can be the glass, and is shared only if both can.
