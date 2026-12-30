@@ -14,6 +14,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_FILE = os.path.join(HERE, "models", "mace-omat-0-medium.model")
 MODEL_URL = "https://github.com/ACEsuit/mace-mp/releases/download/mace_omat_0/mace-omat-0-medium.model"
 MODEL_SHA256 = "d4b14be9afa294eebdbe31a0280b26a0fa29715771e978cbfd3ca24e0d90307a"
+# The same architecture fine-tuned on MatPES-PBE, for contacts with mixed_u() below
+NOU_FILE = os.path.join(HERE, "models", "mace-matpes-pbe-omat-ft.model")
+NOU_URL = "https://github.com/ACEsuit/mace-foundations/releases/download/mace_matpes_0/MACE-matpes-pbe-omat-ft.model"
+NOU_SHA256 = "e618ad582b84239905b9c3b77ce6e9ce111b0ecd1533223a1a6aac7a696b8aa0"
+U_METALS = {"Co", "Cr", "Fe", "Mn", "Mo", "Ni", "V", "W"}
+
+
+def mixed_u(symbols):
+    """True if a Hubbard-U metal of the Materials Project settings meets O or F. OMat24 (the training
+    set of MACE-OMAT-0) computes such cells with PBE+U and the pure metal with PBE; the energy offset
+    acts as a spurious repulsion between the metal and the oxide (Warford et al., arXiv:2601.21056).
+    MatPES has no +U."""
+    s = set(symbols)
+    return bool(s & U_METALS) and bool(s & {"O", "F"})
 
 
 def model_path():
@@ -79,10 +93,17 @@ def _check_gpu(make):
     _GPU["checked"] = True
 
 
-def calculator(dtype="float64", dispersion=False):
-    """ASE calculator: MACE-OMAT-0 (medium), optionally with D3(BJ) dispersion."""
+def calculator(dtype="float64", dispersion=False, no_u=False):
+    """ASE calculator: MACE-OMAT-0 (medium), optionally with D3(BJ) dispersion; no_u: the model
+    without +U data (MACE-OMAT-0 if its file is missing)."""
     from mace.calculators import mace_mp
-    make = lambda d: mace_mp(model=model_path(), default_dtype=dtype, device=d, dispersion=dispersion)
+    path = model_path()
+    if no_u:
+        if os.path.isfile(NOU_FILE):
+            path = NOU_FILE
+        else:
+            print("[mace] weights without +U not found, using MACE-OMAT-0:", NOU_FILE, flush=True)
+    make = lambda d: mace_mp(model=path, default_dtype=dtype, device=d, dispersion=dispersion)
     if device() == "cuda":
         try:
             if not _GPU["checked"]:

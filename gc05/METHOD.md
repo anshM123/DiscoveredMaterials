@@ -99,6 +99,8 @@ used.
 ## 3. Inputs that are not computed from the files
 
 * MACE-OMAT-0 weights (trained on OMat24, DFT; used as published).
+* MACE MatPES-PBE weights (same architecture, used as published) for contacts where Co, Cr, Fe, Mn, Mo, Ni, V or W meets O or F. OMat24 mixes PBE and PBE+U there, which gives MACE-OMAT-0 a spurious
+  metal/oxide repulsion (Warford et al., arXiv:2601.21056). Adopted for that reason although the one measured case gets worse (Cr/sapphire 317 -> 85, measured 390): `tbc/EXPERIMENTS.md`, last section.
 * Literature electron–phonon couplings g and lattice conductivities κ_p of metals, Sommerfeld coefficients and Fermi
   velocities (metal/metal contacts only), cited in `tbc/materials.py`. A compound or alloy takes the mean over its atoms. A metal without tabulated data is taken as a free-electron gas at its own atomic density
   (1 to 5 electrons per atom for main-group metals, 2 for d and f metals); that is an order-of-magnitude estimate: for eleven tabulated metals it gives 0.2 to 1.1 of the tabulated electron flux.
@@ -195,7 +197,7 @@ too large distance that MACE alone gives); measured about 47% (Chang et al., App
 **Pb on clean Si(111), a clear miss:** 35 at 100 K, against at most 4 for thin epitaxial films heated far above a 10 K substrate (arXiv:2507.13109); the conditions and the reconstructed interface differ from ours, but we also get the order
 of clean and H-terminated Si the other way round. **N-terminated diamond(100)/Cu:** N raises our value by 9% (161 to 176), a harmonic simulation finds 21% (42 to 50, arXiv:2603.16347).
 
-**Blind test on 14 measured metal contacts** (TiN and HfN on seven crystals, Au and Cu on sapphire, Al on MgO; targets committed before the model was run; a 15th, Cr on sapphire, could not be built with the metal touching): 7 within 20%, 11 within 30%, 13 within 50%. The plain mismatch flux from the same phonons
+**Blind test on 14 measured metal contacts** (TiN and HfN on seven crystals, Au and Cu on sapphire, Al on MgO; targets committed before the model was run; a 15th, Cr on sapphire, could only be built after the change of force model described in section 3 and then misses, 85 against 390): 7 within 20%, 11 within 30%, 13 within 50%. The plain mismatch flux from the same phonons
 gets 6, 8 and 13, so on this set the model is hardly better than the baseline. It is 20% low on average. All trends tested hold. Table, structure caveats and a variant that scored better here but pushes Al/GaN out of its band: `tbc/EXPERIMENTS.md`.
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).

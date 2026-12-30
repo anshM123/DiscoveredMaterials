@@ -13,7 +13,7 @@ import hashlib, importlib, os, shutil, subprocess, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from mace_model import MODEL_FILE, MODEL_URL, MODEL_SHA256  # noqa: E402
+from mace_model import MODEL_FILE, MODEL_URL, MODEL_SHA256, NOU_FILE, NOU_URL, NOU_SHA256  # noqa: E402
 
 
 def sha256(path):
@@ -43,6 +43,16 @@ def fetch_model():
         raise SystemExit(f"[FAIL] checksum mismatch for the downloaded weights: {got}")
     os.replace(tmp, MODEL_FILE)
     print(f"[ok] MACE-OMAT-0 weights saved to {MODEL_FILE}")
+
+
+def fetch_no_u():
+    """The weights used where a +U metal meets O or F (mace_model.mixed_u)."""
+    if not (os.path.isfile(NOU_FILE) and sha256(NOU_FILE) == NOU_SHA256):
+        urllib.request.urlretrieve(NOU_URL, NOU_FILE + ".part")
+        if sha256(NOU_FILE + ".part") != NOU_SHA256:
+            os.remove(NOU_FILE + ".part"); raise SystemExit("[FAIL] checksum mismatch for " + NOU_URL)
+        os.replace(NOU_FILE + ".part", NOU_FILE)
+    print(f"[ok] MACE MatPES-PBE weights present: {NOU_FILE}")
 
 
 def check_imports():
@@ -76,6 +86,7 @@ def smoke():
 
 if __name__ == "__main__":
     fetch_model()
+    fetch_no_u()
     check_imports()
     check_caches()
     smoke()

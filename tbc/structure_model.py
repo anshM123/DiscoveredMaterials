@@ -480,7 +480,7 @@ class Probe:
             import mace_model
             if mace_model.device() != "cuda":
                 raise
-            mace_model.gpu_failed(e); sp._CALC.clear(); a.calc = sp.mace("float32")
+            mace_model.gpu_failed(e); sp._CALC.clear(); a.calc = sp.mace("float32", a.get_chemical_symbols())
             return a.get_forces()
 
     def crop(self, zlo, zhi, pad=9.0):
@@ -536,7 +536,7 @@ class Probe:
         S_mod = <|Phi(u) - Phi(0)|^2> when the atoms carry thermal displacements u of the
         solids A (below) and B (above) at T1 and T2. Forces respond linearly to a small
         random-sign displacement of the lower atoms, whose squares give the sums."""
-        a, per = self.crop(min(planes), max(planes)); a.calc = sp.mace("float32")
+        a, per = self.crop(min(planes), max(planes)); a.calc = sp.mace("float32", a.get_chemical_symbols())
         p0 = a.positions.copy(); z = p0[:, 2]; area = np.linalg.norm(np.cross(a.cell[0], a.cell[1]))
 
         # atoms of one small molecule move together: displaced and felt as one body
@@ -592,7 +592,7 @@ class Probe:
         return float(k[0]) * EVEXP2 * 1e20, float(0.5 * (k[1] + k[2])) * EVEXP2 * 1e20
 
     def rigid(self, zc):
-        a, _ = self.crop(zc, zc, 8.0); a.calc = sp.mace("float32")
+        a, _ = self.crop(zc, zc, 8.0); a.calc = sp.mace("float32", a.get_chemical_symbols())
         return self._rigid(a, a.positions.copy(), zc, np.linalg.norm(np.cross(a.cell[0], a.cell[1])))
 
     def drift(self, mols):
@@ -606,7 +606,7 @@ class Probe:
             h = at.positions[np.concatenate(use), 2]; a, _ = self.crop(h.min(), h.max(), 8.0)
         finally:
             at.set_array("mol", keep)
-        a.calc = sp.mace("float32"); p0 = a.positions.copy(); g = a.arrays["mol"]; q = g >= 0; w = []
+        a.calc = sp.mace("float32", a.get_chemical_symbols()); p0 = a.positions.copy(); g = a.arrays["mol"]; q = g >= 0; w = []
         mass = np.bincount(g[q], a.get_masses()[q])
         for _ in range(3):
             s = self.rng.choice([-1.0, 1.0], size=(len(use), 3)); u = np.zeros_like(p0); u[q] = DELTA * s[g[q]]
@@ -621,7 +621,7 @@ class Probe:
         z = self.at.positions[idx, 2]; mid = np.median(z)
         q = idx[np.abs(z - mid) < 6.0]
         a, per = self.crop(self.at.positions[q, 2].min(), self.at.positions[q, 2].max(), 8.0)
-        a.calc = sp.mace("float32"); p0 = a.positions.copy()
+        a.calc = sp.mace("float32", a.get_chemical_symbols()); p0 = a.positions.copy()
         sel = (p0[:, 2] >= self.at.positions[q, 2].min() - 1e-6) & (p0[:, 2] <= self.at.positions[q, 2].max() + 1e-6)
         s = np.sign(self.rng.normal(size=(sel.sum(), 3))); m = a.get_masses()[sel][:, None]
         u = np.zeros_like(p0); u[sel] = s * DELTA / np.sqrt(m)

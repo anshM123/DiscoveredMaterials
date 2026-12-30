@@ -674,7 +674,7 @@ machine, so their sample count differs from run to run; one PMMA contact also ha
 
 ### Blind test: 15 measured metal contacts (30 Dec 2026)
 
-**Correction (31 Dec 2026): Cr/sapphire does not count, the score is 7 of 14.** An earlier version of this section said 8 of 15 with 458 for Cr/sapphire. In that cell the metal ends 5.7 A above the sapphire, also after the rebuild; the model reports two solids
+**Correction (31 Dec 2026): the Cr/sapphire pass was false; the score is 7 of 14 built contacts, and 7 of 15 with Cr, which misses once it is built properly (85, last section).** An earlier version of this section said 8 of 15 with 458 for Cr/sapphire. In that cell the metal ends 5.7 A above the sapphire, also after the rebuild; the model reports two solids
 that do not touch (conductance 0), and our scoring script replaced the empty contact by the plain mismatch flux. The mismatch column was given the same false pass. No other stored result is affected (137 files checked). The numbers below are corrected.
 
 Targets were committed (`data/reference/blind_metals_2026_12_30.json`, e423f01) before the model was run on these structures; equations as in fbd5ced. 300 K, MW/m^2K; "mismatch" is the diffuse mismatch flux from the same MACE phonons.
@@ -749,3 +749,33 @@ shared, while the modes hardly convert. Sharing the channels at each k_par gives
 
 Two of six within 20% either way (the pairs change: GaN/SiC is lost by a hair, AlN/SiC gained); the rms of ln(ratio) falls from 0.29 to 0.24. The exact version is low or at the lower edge for five of the six, so what it lacks is heat carried by
 anharmonic processes, for which we have no better expression. It would also need many more MACE evaluations per file and applies to lattice-matched cells only.
+
+### A second force model where a +U metal meets oxygen (31 Dec 2026)
+
+Cr and Ni would not bond to sapphire in our builds: MACE-OMAT-0 repels them at every distance (rigid films, J/m^2, against 6 A):
+
+| gap (A) | 1.2 | 1.6 | 2.0 | 2.4 | 3 | 4 |
+|---|---|---|---|---|---|---|
+| Cr, MACE-OMAT-0 | 18.6 | 10.8 | 6.6 | 4.5 | 3.0 | 0.9 |
+| Cr, MACE MatPES-PBE | 6.3 | 0.8 | -1.1 | -1.5 | -1.1 | -0.4 |
+| Ni, MACE-OMAT-0 | 21.0 | 14.3 | 10.1 | 7.2 | 4.5 | 1.2 |
+| Ni, MACE MatPES-PBE | 3.3 | -0.4 | -1.5 | -1.4 | -0.8 | -0.1 |
+
+The cause is known (Warford, Thiemann, Csanyi, arXiv:2601.21056): the training data use PBE+U for certain metals as soon as the cell contains O or F and plain PBE otherwise; the offset acts as a repulsion. **Adopted:** the contact probe uses
+the MatPES-PBE weights (no +U in the data, same architecture) when the probed region holds Co, Cr, Fe, Mn, Mo, Ni, V or W together with O or F (`mace_model.mixed_u`). The rule was fixed before any conductance was computed with it. Crystals and all
+other contacts keep MACE-OMAT-0.
+
+| 300 K, MW/m^2K | MACE-OMAT-0 | MatPES-PBE | measured |
+|---|---|---|---|
+| Cr/sapphire (relaxed with MatPES) | 317 | 85 | 390 |
+| Ni/sapphire (same) | 328 | 94 | - |
+| Au/Ni/PMMA/Si, two files | 179, 179 | 171, 183 | 139 |
+| no +U metal, for comparison: Al/MgO | 330 | 319 | about 500 |
+| TiN/MgO | 430 | 379 | 550-700 |
+| Al/Si | 355 | 357 | 363-379 |
+| Au/sapphire | 39 | 39 | 60-70 |
+| Cu/sapphire | 143 | 132 | 180 |
+| HfN/sapphire | 111 | 110 | 140 |
+
+**The change makes the one measured case worse** (Cr/sapphire, 317 would have been within 20%). It is kept because the old number comes from the slope of an unphysical repulsion, while the two models agree within 12% where no +U metal is involved.
+(Comparison runs use fewer samples than the entry.) Why real Cr films conduct 390 is open; our cell ends in the stoichiometric Al layer, Cr is known to react with oxides, and neither was tested.

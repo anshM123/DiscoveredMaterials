@@ -24,11 +24,13 @@ _MEM = {}
 _CALC = {}
 
 
-def mace(dtype="float64"):
-    if dtype not in _CALC:
-        from mace_model import calculator
-        _CALC[dtype] = calculator(dtype)
-    return _CALC[dtype]
+def mace(dtype="float64", symbols=()):
+    """Calculator for a cell with these elements (see mace_model.mixed_u)."""
+    from mace_model import calculator, mixed_u
+    key = (dtype, mixed_u(symbols))
+    if key not in _CALC:
+        _CALC[key] = calculator(dtype, no_u=key[1])
+    return _CALC[key]
 
 
 def primitive(at):

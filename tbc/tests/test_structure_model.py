@@ -123,11 +123,11 @@ def test_gpu_out_of_memory_falls_back_to_cpu(monkeypatch):
             return np.ones((len(atoms), 3))
     monkeypatch.setenv("TBC_DEVICE", "cuda")
     monkeypatch.setattr(mace_model, "_GPU", {"off": False, "failures": 0, "checked": True})
-    monkeypatch.setattr(mace_model, "calculator", lambda dtype="float64", dispersion=False: Calc(True))
-    monkeypatch.setitem(sp._CALC, "float32", Calc(False))
-    a = _slab(1); a.calc = sp._CALC["float32"]
+    monkeypatch.setattr(mace_model, "calculator", lambda dtype="float64", dispersion=False, no_u=False: Calc(True))
+    key = ("float32", False); monkeypatch.setitem(sp._CALC, key, Calc(False))
+    a = _slab(1); a.calc = sp._CALC[key]
     f = m.Probe(a)._forces(a, a.positions.copy())
-    assert f.shape == (len(a), 3) and mace_model.device() == "cpu" and sp._CALC["float32"].ok
+    assert f.shape == (len(a), 3) and mace_model.device() == "cpu" and sp._CALC[key].ok
 
 
 def test_pace_keeps_every_structure_answered():
@@ -540,3 +540,10 @@ def test_slow_crystal_gets_a_stand_in_that_is_not_stored(tmp_path, monkeypatch):
     f = str(tmp_path / "alloy.cif"); write(f, a); d = sp.crystal(f)
     assert d["stand_in"] and np.isfinite(d["M"]).all() and d["vL"] > 0
     assert sp.with_fc(f) is None and not list(tmp_path.glob("cache/*.npz"))
+
+
+def test_no_hubbard_u_mix():
+    """A +U metal together with O or F uses the model trained without +U; everything else keeps MACE-OMAT-0."""
+    from mace_model import mixed_u
+    assert mixed_u(["Ni", "C", "O"]) and mixed_u(["Cr", "Al", "O"]) and mixed_u(["W", "F"])
+    assert not mixed_u(["Ni", "Si"]) and not mixed_u(["Al", "O"]) and not mixed_u(["Ti", "O"]) and not mixed_u([])
