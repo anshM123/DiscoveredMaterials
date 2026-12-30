@@ -464,3 +464,50 @@ def test_separated_solids_do_not_conduct():
     assert len(m.split_open(a, run(a))) == 1
     a.positions[z > 26, 2] += 6; r = m.split_open(a, run(a))
     assert len(r) == 2 and len(r[0][3]) + len(r[1][3]) == len(a) and r[1][1] - r[0][2] > 5
+
+
+def test_small_molecules_are_told_from_networks_and_chains():
+    """Separate molecules move as rigid bodies; a sheet or network that repeats through the cell is none."""
+    import numpy as np
+    from ase import Atoms
+    from ase.build import bulk, graphene, molecule
+    import structure_model as m
+    w = Atoms(cell=[12, 12, 30], pbc=True)
+    for x in (0.1, 4, 8):
+        for y in (0.1, 4, 8):
+            o = molecule("H2O"); o.translate([x, y, 10]); w += o
+    w.wrap(); got = m.molecules(w, np.arange(len(w)))
+    assert len(got) == 9 and all(len(g) == 3 for g in got)
+    g = graphene(size=(4, 4, 1), vacuum=10); g.pbc = True
+    assert m.molecules(g, np.arange(len(g))) is None
+    c = bulk("SiC", "zincblende", a=4.36, cubic=True).repeat((2, 2, 1))
+    assert m.molecules(c, np.arange(len(c))) is None
+
+
+def test_rigid_molecule_coupling_sums_over_its_atoms():
+    """Two atoms of one molecule, each tied to its own atom above: moving together, the pushes on one body add up."""
+    import numpy as np
+    from ase import Atoms
+    import structure_model as m
+    a = Atoms("O2Si2", positions=[[1, 1, 10], [2.2, 1, 10], [1, 1, 12], [2.2, 1, 12]], cell=[12, 12, 30], pbc=True); a.info["periodic"] = False
+    k = 2.0; s = m.debye_solid(6e28, 27.0, 6400.0, 3100.0, "a")
+
+    class P(m.Probe):
+        def crop(self, lo, hi, pad=9.0):
+            return self.at.copy(), False
+
+        def _forces(self, x, pos):
+            u = pos - self.at.positions; f = np.zeros_like(u); f[2:] = -k * (u[2:] - u[:2]); f[:2] = -f[2:]; return f
+
+        def _amplitude(self, x, p0, zc):
+            return np.ones(len(x))
+    keep = m.sp.mace; m.sp.mace = lambda *_: None
+    try:
+        for tag, want in ((None, 2 * 3 * k ** 2), ([0, 0, -1, -1], 2 * 3 * k ** 2), ([0, 0, 1, 1], 3 * (2 * k) ** 2)):
+            b = a.copy(); b.info["periodic"] = False
+            if tag:
+                b.set_array("mol", np.array(tag))
+            _, S, _, _ = P(b).contact([11.0], s, s)
+            assert abs(S * 144 - want) < 1e-3 * want
+    finally:
+        m.sp.mace = keep

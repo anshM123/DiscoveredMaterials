@@ -389,6 +389,33 @@ def sheets(at, q):
     return cuts, not out.any()
 
 
+def molecules(at, q, big=100):
+    """Members (indices) of the separate small molecules a layer q consists of (water, C60, N2 ...),
+    or None: a network, a chain or a sheet that repeats through the cell, or single atoms."""
+    q = np.asarray(q); inside = np.full(len(at), -1); inside[q] = np.arange(len(q))
+    i, j = _bonds(at); k = (inside[i] >= 0) & (inside[j] >= 0); nb = [[] for _ in q]
+    for a, b in zip(inside[i[k]], inside[j[k]]):
+        nb[a].append(b)
+    p = at.positions[q]; c = at.cell.array; ci = np.linalg.inv(c); left = np.ones(len(q), bool); out = []
+    for s in range(len(q)):
+        if not left[s]:
+            continue
+        pos, todo = {s: p[s]}, [s]; left[s] = False
+        while todo:
+            a = todo.pop()
+            for b in nb[a]:
+                x = p[b] - pos[a]; x = pos[a] + x - np.round(x @ ci) @ c
+                if b not in pos:
+                    pos[b] = x; left[b] = False; todo.append(b)
+                elif np.linalg.norm(x - pos[b]) > 1.0:       # meets its own image: extended
+                    return None
+            if len(pos) > big:
+                return None
+        out.append(q[sorted(pos)])
+    single = sum(len(m) == 1 for m in out)
+    return out if len(out) >= 2 and single < 0.2 * len(out) else None
+
+
 def _split_inorganic(at, run, tmin=2.0, h=4.0, dmin=0.35):
     """Two inorganic films on each other (SiO2 | Ti, TiC | Ti, Ti | Pt): cut at the height that
     best separates two compositions, if they differ by more than dmin (half the summed difference
@@ -512,17 +539,32 @@ class Probe:
         a, per = self.crop(min(planes), max(planes)); a.calc = sp.mace("float32")
         p0 = a.positions.copy(); z = p0[:, 2]; area = np.linalg.norm(np.cross(a.cell[0], a.cell[1]))
 
+        # atoms of one small molecule move together: displaced and felt as one body
+        mol = a.arrays.get("mol"); g = None
+        if mol is not None and (mol >= 0).any():
+            g = np.where(mol >= 0, mol, mol.max() + 1 + np.arange(len(a))); g = np.unique(g, return_inverse=True)[1]
+            zg = np.bincount(g, z) / np.bincount(g)
+
         def resp(zc, u, base):
+            if g is not None:
+                f = 0.5 * (self._forces(a, base + u) - self._forces(a, base - u)) / DELTA
+                near = np.bincount(g, (z > zc) & (z < zc + RC)) > 0
+                return np.stack([np.bincount(g, f[:, x]) for x in range(3)], 1)[near & (zg > zc)]
             up = (z > zc) & (z < zc + RC)
             return (0.5 * (self._forces(a, base + u) - self._forces(a, base - u)))[up] / DELTA
 
         def kick(zc):
+            if g is not None:
+                near = np.bincount(g, (z <= zc) & (z > zc - RC)) > 0
+                return (self.rng.choice([-DELTA, DELTA], size=(len(zg), 3)) * (near & (zg <= zc))[:, None])[g]
             dn = (z <= zc) & (z > zc - RC); u = np.zeros_like(p0)
             u[dn] = self.rng.choice([-DELTA, DELTA], size=(dn.sum(), 3)); return u
         zc = planes[0]
         if len(planes) > 1:
             first = [(resp(q, kick(q), p0) ** 2).sum() for q in planes]; zc = planes[int(np.argmin(first))]
         amp = self._amplitude(a, p0, zc)
+        if g is not None:
+            amp = np.where(mol >= 0, 1.0, amp)
         S, M1, M2 = [], [], []
         self.done += 1; share = min(self.done / max(self.contacts, 1), 1.0)
         for _ in range(NS):
@@ -532,6 +574,8 @@ class Probe:
             u = kick(zc); f0 = resp(zc, u, p0); S.append((f0 ** 2).sum())
             # one thermal field, continuous across the contact, with each side's amplitude
             x = self._thermal(p0, 0.5 * (A.kD + B.kD)) * (amp * (np.abs(z - zc) < 2 * RC))[:, None]
+            if g is not None:
+                x = np.stack([(np.bincount(g, x[:, v]) / np.bincount(g))[g] for v in range(3)], 1)
             for T, out in ((T1, M1), (T2, M2)):
                 y = x * np.where(z <= zc, np.sqrt(A.msd(T) / 3), np.sqrt(B.msd(T) / 3))[:, None]
                 out.append(((resp(zc, u, p0 + y) - f0) ** 2).sum())
@@ -550,6 +594,26 @@ class Probe:
     def rigid(self, zc):
         a, _ = self.crop(zc, zc, 8.0); a.calc = sp.mace("float32")
         return self._rigid(a, a.positions.copy(), zc, np.linalg.norm(np.cross(a.cell[0], a.cell[1])))
+
+    def drift(self, mols):
+        """<omega^2> (rad^2/s^2) of whole molecules moving as rigid bodies."""
+        at = self.at; z = np.array([at.positions[m, 2].mean() for m in mols]); mid = np.median(z)
+        use = [m for m, h in zip(mols, z) if abs(h - mid) < 6.0]; tag = np.full(len(at), -1)
+        for k, m in enumerate(use):
+            tag[m] = k
+        keep = at.arrays.get("mol"); at.set_array("mol", tag)
+        try:
+            h = at.positions[np.concatenate(use), 2]; a, _ = self.crop(h.min(), h.max(), 8.0)
+        finally:
+            at.set_array("mol", keep)
+        a.calc = sp.mace("float32"); p0 = a.positions.copy(); g = a.arrays["mol"]; q = g >= 0; w = []
+        mass = np.bincount(g[q], a.get_masses()[q])
+        for _ in range(3):
+            s = self.rng.choice([-1.0, 1.0], size=(len(use), 3)); u = np.zeros_like(p0); u[q] = DELTA * s[g[q]]
+            f = 0.5 * (self._forces(a, p0 + u) - self._forces(a, p0 - u))
+            F = np.stack([np.bincount(g[q], f[q, x], minlength=len(use)) for x in range(3)], 1)
+            w.append(-(F * s / mass[:, None]).mean() / DELTA * EVEXP2 / AMU)
+        return float(np.mean(w))
 
     def stiffness(self, idx, split=False):
         """<omega^2> (rad^2/s^2) of the atoms idx: Tr(Phi_ii/m)/3N, Hutchinson estimate;
@@ -582,6 +646,20 @@ def film_solid(at, run, probe):
         # molecular solid: the acoustic waves run through the van der Waals network;
         # velocities of a glassy polymer (ultrasonic, PMMA) at the layer's own density
         return debye_solid(n, mu, 2690.0, 1340.0, "molecular " + label), t
+    mols = None if is_metallic(sy) else molecules(at, q)
+    if probe is not None and mols:
+        # small separate molecules (water, C60 ...): the acoustic waves move them as rigid bodies
+        try:
+            nm = len(mols) / (area * t) * 1e30; w2 = probe.drift(mols)
+            if np.isfinite(w2) and w2 > 0:
+                tag = at.arrays["mol"].copy() if "mol" in at.arrays else np.full(len(at), -1); k0 = tag.max() + 1
+                for k, x in enumerate(mols):
+                    tag[x] = k0 + k
+                at.set_array("mol", tag); v = np.sqrt(5 / 3 * w2) / (6 * np.pi ** 2 * nm) ** (1 / 3)
+                log(f"{len(mols)} molecules of {m.sum() / len(mols):.0f} amu, sound {v:.0f} m/s")
+                return debye_solid(nm, m.sum() / len(mols), v, v, f"molecular {label} ({len(mols)} molecules)"), t
+        except Exception as e:
+            log("molecule probe failed:", type(e).__name__, str(e)[:120])
     cuts, alone = sheets(at, q)
     if probe is not None and (cuts or alone) and not is_metallic(sy):
         try:

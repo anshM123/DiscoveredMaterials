@@ -634,3 +634,6 @@ Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is n
 * **Solids that do not touch.** Cu held 6 or 12 A from diamond gave 92 MW/m^2K: the MACE coupling is exactly zero there, the result was not a number, and the fallback was the mismatch of a perfect contact. Gaps wider than the range of the
   force constants (5 A) now carry only the van der Waals attraction (`apart()`, below 0.001 MW/m^2K), between metals too, and a crack inside a layer splits it (`split_open()`). None of the other 183 stored structures, the 18 official
   ones included, has such a gap (official maximum 2.5 A).
+* **Layers of small molecules.** Water between Si and Au gave 0.03 MW/m^2K (Kapitza lengths of 3 to 12 nm, about 55 to 200, are measured at solid/water contacts, Ge et al. 2006): the sound speed came from the stiff bonds inside the
+  molecules. Separate small molecules (`molecules()`) now move as rigid bodies: speed, thermal motion and coupling are those of whole molecules, from the same forces, nothing fitted. Only files with such molecules change; the 18 official
+  ones have none (polymer chains keep their own rule). Recomputed values: running.
