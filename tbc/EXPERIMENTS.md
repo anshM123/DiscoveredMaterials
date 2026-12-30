@@ -613,3 +613,10 @@ AlN/SiC 607 against about 800 for an atomically sharp contact (arXiv:2602.13827;
 **Three more, equations unchanged** (structures built and predicted after reading the published numbers, nothing adjusted): Pb/H/Si(111) at 100 K 10 at the MACE + D3 distance (gap 2.73 A), 5.5 at the MACE distance (3.21 A); measured 14.
 Pb/clean Si(111) at 100 K 35, measured at most 4 under large temperature jumps: a miss by far more than the difference in conditions explains, and the order of clean and H-terminated is reversed. Cu/diamond(100) 161, with N instead of the top C layer
 176 (+9%) at 300 K; harmonic simulation 41.6 and 50.3 (+21%). At 100 K we find -2%.
+
+### Stress-free crystals instead of the supplied, strained ones (30 Dec 2026): not adopted
+
+Trigger: Pb in our Pb/Si cell was 6.7% too dense, w_max 3.0 THz (Pb/clean Si 35 at 100 K). The harness cells carry coincidence strain too. Each crystal relaxed at zero stress with MACE (`md_check/stress_free.py`), its phonons
+used in every contact, couplings S unchanged. All 34 published points: typical factor 1.38 -> 1.42, within 20% 17 -> 17, within 30% 23 -> 23; on Si 1.32 -> 1.31, on diamond 1.67 -> 1.84. Pb/clean Si 35 -> 26 at 100 K (at most 4
+measured), with the film at 105 K on a 10 K substrate the elastic flux is 20: strain and conditions explain only part of that miss. Public, all 12 samples: Al/Si +2, -6, -7, -8, -14, -18, -23% (now +10 ... -16), fails; Al/GaN +11 ... -14%;
+Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is not used for selected structures only. Nitride pairs were compared without the k_par rule.

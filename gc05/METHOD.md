@@ -204,6 +204,11 @@ periods 176 and 84; TiN/MgO cell of 16 atoms 489; SrTiO₃/Al 624; SrTiO₃/CaTi
 978, Σ3 twin 784, Σ5 twist boundary 436, 5% Ge 413. Al/Si with 10% and 30% of the contact atoms removed: 385 → 377 and 355; Cu/diamond
 with 30% removed: 78 → 40.
 
+Coincidence strain, tested and not adopted: the supplied cells strain the crystals to make them fit (Al in Al/Si(111) −2.5% along c, Al in Al/GaN and Cu in Cu/diamond 3.6% too dense, Au on PMMA 3.2% too thin), and we
+take the phonons of the crystals as supplied. With each crystal at its stress-free MACE lattice instead, the typical error over 34 published points is a factor 1.42 instead of 1.38 (17 of 34 within 20% in both cases; metals on
+Si slightly better, on diamond worse), Al/GaN stays within the limits, but Al/Si falls by 7–8% and to −23% at 700 K, outside the public limit. So **about 8% of our Al/Si value comes from the strain of the supplied Al**,
+and agreement there partly rests on it.
+
 ## 6. Limitations
 
 Harmonic crystals plus a perturbative inelastic term (crystals that are unstable without thermal motion, e.g. cubic CaTiO₃, keep only
