@@ -67,6 +67,15 @@ modulation are computed with MACE-OMAT-0 on each structure's own files. Code: `D
   the directions of their bonds (in polytypes such as 3C | 4H SiC, sites that occur in both go with their surroundings), and the boundary is a contact like any other (diffuse limit; for a boundary coherent in the
   plane, e.g. a twin, the flux with k_∥ conserved if larger). Foreign atoms dissolved in a cell with no interface scatter by
   their mass (Tamura's rate); strain and bond disorder of the alloy are left out.
+* **Incomplete contacts.** Where a void covers part of the interface, the contact conducts on the touching share of the area, measured from the atoms (full
+  contacts give 1.00). Solids or layers more than 5 Å apart, the range of the force constants, exchange heat through van der Waals attraction only
+  (Hamaker constant 2·10⁻¹⁹ J; practically zero).
+* **Small molecules** (water, C₆₀) between two solids move as rigid bodies: sound speed, thermal motion and coupling are those of whole molecules, from the same MACE
+  forces. Water between Si and Au gives 5 MW/m²K, about ten times below what is measured at solid/water contacts (unrelaxed molecules, no dispersion forces), so
+  such layers are not reliable.
+* **How the file is written.** A slab that crosses the c boundary is put back in one piece, and a repeating cell is read from a layer of the left crystal, so that shifted copies of a
+  file give the same layers. A glassy oxide on a crystal of the same elements next to a metal counts with its full thickness.
+  These rules and the two above were added on 30 Dec 2026 after a screen of structure types of our own; they leave the reading of all 18 public structures unchanged.
 * **Electrons.** Metal layers in contact form one block. Its electrons hand the heat to its lattice in series with the lattice
   conductance G₀ of the contact (Majumdar–Reddy √(g κ_p); g·d for films; literature g and κ_p). G₀ is defined by the
   vibrations that arrive at the contact, which left the metal about a mean free path away, so the half Sharvin resistance 1/(2 G_rad) that the
@@ -151,7 +160,7 @@ came from those structures. All rows with these surfaces were rebuilt; some agre
 | Cr/Si, HF-cleaned (computed after the rule was fixed; no electron data for Cr in our tables) | 397 † | 366 | 415 |
 | Au/Si with 1.3 nm a-SiO₂ (glass from a MACE melt-quench) | 43 (surface not known to us) | 32 [31] | 38 |
 | Si/diamond with amorphous Si, 0.98 / 4.88 nm (thickness set in the formula, contact from a cell with 0.5 nm; (111) here, (100) measured) | 201 ± 54 / 70 | 254 / 132 | – |
-| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138 | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 4) [69 / 147 / 187] | 147 at 300 K |
+| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm a-SiO₂ here, thickness not reported) | 72 / 124 / 138; 81 at room temperature in a second paper of the same group (arXiv:2412.02227) | 55 / 147 / 193 (74 / 182 / 232 before glass was recognised, see section 4) [69 / 147 / 187] | 147 at 300 K |
 | Pt/Si, sharp contact (real Pt/Si contacts react to silicide) | 80–150 | 270 [276] | 236 |
 | PtSi/Si(111) (4% strain in our cell), NiSi/Si(111) (computed after the rule was fixed; arXiv:1609.01776) | ≈170, ≈400 | 210, 300 | 266, 362 |
 | NiSi₂/Si(111) (computed after the rule was fixed) | ~480 | 425 | 442 |
@@ -174,7 +183,7 @@ the equations were left alone; the cause of the difference from the measured sam
 trained potential gives 55 for Au/diamond at 34 GPa and argues that a clean contact at ambient pressure lies below it (arXiv:2404.15465). On clean silicon the five metals of one
 measured series are within 28% (Au/Si 21% high). The literature disagrees about Au/Si itself: other experiments give about 43, and a first-principles
 Green's function calculation of the clean contact 38, with 65 for Pt/Si and 210 for Al/Si (De San Féliciano et al., arXiv:2510.27499, G_pp in its section on the electron-phonon conductance; our elastic parts: 155, 224, 335). An earlier version of this file
-ascribed the low value to an oxidised wafer; we have no evidence for that. If the low values are right for clean contacts, our Au/Si is about three times too high, because diffuse transmission is assumed where k_∥ may be conserved. **Al on oxidised silicon is too high** at room temperature, and sharp Pt/Si is too high (PtSi/Si, which forms in reality, is 24% high). **The bonded against unbonded
+ascribed the low value to an oxidised wafer; we have no evidence for that. If the low values are right for clean contacts, our Au/Si is about three times too high, because diffuse transmission is assumed where k_∥ may be conserved. **Al on oxidised silicon is too high** at room temperature (and further off against the second measurement, 81). The oxide's single Debye band is also too stiff (9900 m/s; silica has 5970 and 3760). We tested a spectrum and sound speeds computed from the supplied atoms (7000 and 4200 m/s): the single contacts SiO₂/Si and Au/SiO₂ came closer to published values, but both complete stacks moved away from the measurements (Al 193 → 204, Au 32 → 124 at 300 K), so we left it out (`tbc/variants/glass_spectrum.patch`). The present values of oxide stacks thus rest partly on errors that cancel. Also, and sharp Pt/Si is too high (PtSi/Si, which forms in reality, is 24% high). **The bonded against unbonded
 monolayer contrast is too small**: the electron step limits both contacts, and our molecular layers conduct too well. Contacts held only by van der Waals forces depend strongly on the supplied
 distance (H-terminated diamond: a factor 10 for 0.47 Å); in the supplied Au/PMMA file the forces of MACE and D3 dispersion on the metal balance within 0.5 GPa, so its distance is realistic.
 **Pb and Au on H-terminated diamond come out near zero.** For Pb even a perfect bond gives only 6 elastically, so the measured 30 is outside this theory. For epitaxial non-metal pairs the mean deviation from the three published nitride values is 25% (DMM 41%).

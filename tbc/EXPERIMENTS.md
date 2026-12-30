@@ -638,3 +638,23 @@ Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is n
   molecules. Separate small molecules (`molecules()`) now move as rigid bodies: speed, thermal motion and coupling are those of whole molecules, from the same forces, nothing fitted. Only files with such molecules change; the 18 official
   ones have none (polymer chains keep their own rule). Recomputed: water 0.03 -> 5.2 at 300 K (two contacts in series,
   random unrelaxed water, no dispersion forces), still about ten times too low; C60 3.7 -> 1.0, no measurement at hand.
+
+### Real vibration spectrum for compound glass (30 Dec 2026): tested, not adopted
+
+The Debye band of the oxide film takes its speed from the mean square frequency, which the stiff Si-O stretches dominate: 9877 m/s, real silica has 5970 / 3760. `variants/glass_spectrum.patch` takes both from the file instead: density
+of states by Lanczos on MACE force constants, sound speeds from the relaxed c33 and c44 of the film. Nothing fitted. Two different oxide cells gave 7033 / 4191 and 7230 / 4164 m/s.
+
+| 300 K, MW/m^2K | reference | model | with the patch |
+|---|---|---|---|
+| SiO2/Si contact | >= 600 (Kimling et al., PRB 95, 184305) | 376 | 508 |
+| Au/a-SiO2 contact | 170 (classical MD, arXiv:2401.09869) | 37 | about 210 |
+| Al/native oxide/Si, 100 / 210 / 300 K (1.3 nm here) | 72 / 124 / 138 | 55 / 147 / 193 | 110 / 183 / 204 |
+| Au/oxide/Si | 43 (surface unknown) | 32 | 124 |
+
+(Contact values with the patch are from a prototype with literature sound speeds and a bulk a-SiO2 spectrum; the stacks are from the patch itself.) The single contacts and the shape of the Al curve improve, both complete stacks move
+away from the measurements. The rule set before the gold stack was computed was to adopt it only if it helps overall, so it is out. The present agreement of the oxide stacks therefore rests partly on two errors that cancel: a film that is too stiff and
+contacts that conduct too little. The target itself is uncertain: the same group reports 81 for Al on native oxide on Si at room temperature in a second paper (arXiv:2412.02227), and neither gives the thickness.
+Kimling et al. also give Pt/sapphire 170 +- 10 and 145 +- 15; ours is 59, but on a face of the hand-built cell to which Pt hardly bonds (S = 0.35, other Pt contacts 6 to 25), so nothing follows from it.
+
+Screen, continued: H-terminated diamond with half the H removed, atoms relaxed, conducts better than with full coverage (5.4 against 4.6 at 300 K, Cu); the opposite order seen before came from the unrelaxed cell. Shifted
+copies of a HfN superlattice and of Cu/diamond agree with the originals within 0.4%.

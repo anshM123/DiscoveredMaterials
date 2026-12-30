@@ -1,0 +1,143 @@
+diff --git a/tbc/structure_model.py b/tbc/structure_model.py
+index 961b369..f7658b2 100644
+--- a/tbc/structure_model.py
++++ b/tbc/structure_model.py
+@@ -116,6 +116,23 @@ def debye_solid(n, m_amu, vL, vT, name):
+     return Solid(dict(M=M, D=D, n=n, rho=n * m, m_avg=m_amu, msd=msd, vL=vL, vT=vT), name)
+ 
+ 
++def glass_solid(n, m_amu, vL, vT, w2, wt, name, width=2 * np.pi * 1.2e12):
++    """Compound glass with its own spectrum. w2, wt: nodes (rad^2/s^2) and weights of its density of
++    states (Lanczos), broadened by `width`; below the first modes they resolve, sound waves. A glass
++    has no band velocities: vibrations hand their energy on at the speed of sound at most, so the
++    flux is D v / 4 (the resistance of the film itself is k_min's)."""
++    kD = (6 * np.pi ** 2 * n) ** (1 / 3); w0 = np.sqrt(np.clip(w2, 0, None)); D = 0 * W
++    for w, g in zip(w0, wt):
++        D += g * (np.exp(-0.5 * ((W - w) / width) ** 2) + np.exp(-0.5 * ((W + w) / width) ** 2))
++    D *= 3 * n / (D.sum() * DW); ac = W ** 2 / (2 * np.pi ** 2) * (1 / vL ** 3 + 2 / vT ** 3)
++    first = w0[wt > 0.01].min() if (wt > 0.01).any() else w0.min()
++    k = np.nonzero((W < max(first, W[1])) & (ac >= D))[0]        # sound waves up to where the nodes take over
++    k = int(k[-1]) + 1 if len(k) else 0; D[:k] = ac[:k]; D *= 3 * n / (D.sum() * DW)
++    m = m_amu * AMU; c = 1 / np.tanh(np.clip(HBAR * W[None] / (2 * KB * T_GRID[:, None]), 1e-9, 300))
++    msd = (HBAR / (2 * m) * (D / n)[None] / W[None] * c).sum(1) * DW * 1e20
++    return Solid(dict(M=D * (vL + 2 * vT) / 12, D=D, n=n, rho=n * m, m_avg=m_amu, msd=msd, vL=vL, vT=vT), name)
++
++
+ def sheet_solid(n2, sigma, d, Kn, Kt, w2z, w2xy, m_amu, name):
+     """Stack of sheets held together by weak forces (graphene, h-BN, MoS2 ...).
+     n2: atoms per area and sheet (1/m^2); sigma: mass per area of a sheet (kg/m^2); d:
+@@ -595,6 +612,50 @@ class Probe:
+         a, _ = self.crop(zc, zc, 8.0); a.calc = sp.mace("float32")
+         return self._rigid(a, a.positions.copy(), zc, np.linalg.norm(np.cross(a.cell[0], a.cell[1])))
+ 
++    def _krylov(self, a, p0, v, free, steps, tmax):
++        """Lanczos on the mass-weighted force-constant matrix of the atoms `free`, from vector v:
++        eigenvalues (eV/A^2/amu) and weights of the spectral measure of v (total weight |v|^2)."""
++        ms = np.sqrt(a.get_masses())[:, None]; t0 = time.time(); v = v * free[:, None]; n0 = float((v ** 2).sum())
++        V, al, be = [v / np.sqrt(n0)], [], []
++        for k in range(steps):
++            u = V[-1] / ms; h = DELTA / np.abs(u).max()
++            w = -0.5 * (self._forces(a, p0 + h * u) - self._forces(a, p0 - h * u)) / h / ms * free[:, None]
++            al.append(float((w * V[-1]).sum()))
++            for _ in (0, 1):
++                for q in V:
++                    w = w - (w * q).sum() * q
++            b = float(np.linalg.norm(w))
++            if b < 1e-6 * abs(al[0]) or k >= 7 and time.time() - t0 > tmax:
++                break
++            be.append(b); V.append(w / b)
++        n = len(al); e, U = np.linalg.eigh(np.diag(al) + np.diag(be[:n - 1], 1) + np.diag(be[:n - 1], -1))
++        return e, U[0] ** 2 * n0
++
++    def glass(self, idx, zlo, zhi, tmax=70.0):
++        """Spectrum and sound speeds of a glass film from the force constants of the supplied file.
++        Spectrum: Lanczos from random displacements of the inner atoms. Sound: elastic constants
++        c33 and c44 of the film, i.e. the energy of a uniform strain (u ~ z) less what the atoms gain
++        by relaxing, g (H^-1) g, which the same Lanczos process gives from the residual forces g."""
++        tag = np.zeros(len(self.at)); tag[idx] = 1; at = self.at.copy(); at.info = dict(self.at.info); at.set_array("film", tag)
++        keep, self.at = self.at, at
++        try:
++            a, _ = self.crop(zlo, zhi, 7.0)
++        finally:
++            self.at = keep
++        a.calc = sp.mace("float32"); p0 = a.positions.copy(); z = p0[:, 2]; film = a.arrays["film"] > 0
++        edge = min(2.0, 0.2 * (zhi - zlo)); lo, hi = zlo + edge, zhi - edge; core = film & (z > lo) & (z < hi)
++        near = (z > zlo - 3.5) & (z < zhi + 3.5)
++        e, w = self._krylov(a, p0, self.rng.choice([-1.0, 1.0], size=p0.shape) * core[:, None], near, 24, tmax)
++        area = np.linalg.norm(np.cross(a.cell[0], a.cell[1])); ms = np.sqrt(a.get_masses())[:, None]; C = []
++        rho = a.get_masses()[core].sum() / (area * (hi - lo))      # amu/A^3
++        for x in (2, 0, 1):
++            u = np.zeros_like(p0); u[:, x] = np.clip(z, lo, hi) - lo; h = 0.02 / (hi - lo)
++            f = 0.5 * (self._forces(a, p0 + h * u) - self._forces(a, p0 - h * u)) / h      # -H u
++            affine = -float((f * u).sum()); q, g = self._krylov(a, p0, f / ms, core, 10, tmax / 4)
++            relax = float((g[q > 1e-3] / q[q > 1e-3]).sum()); C.append(max(affine - relax, 0.1 * affine) / (area * (hi - lo)))
++        s = EVEXP2 / AMU; v = np.sqrt(np.array([C[0], 0.5 * (C[1] + C[2])]) / rho * s) * 1e-10
++        return e * s, w / w.sum(), float(v[0]), float(v[1])
++
+     def drift(self, mols):
+         """<omega^2> (rad^2/s^2) of whole molecules moving as rigid bodies."""
+         at = self.at; z = np.array([at.positions[m, 2].mean() for m in mols]); mid = np.median(z)
+@@ -660,6 +721,16 @@ def film_solid(at, run, probe):
+                 return debye_solid(nm, m.sum() / len(mols), v, v, f"molecular {label} ({len(mols)} molecules)"), t
+         except Exception as e:
+             log("molecule probe failed:", type(e).__name__, str(e)[:120])
++    if probe is not None and GOLDEN and not is_metallic(sy) and len(set(sy[hv])) > 1 and b - a > 5.0 \
++            and (film_order(at, q) > 0.4 or float(np.median(disorder(at, q))) > GLASS):
++        # a compound glass: stiff bond stretches and soft waves do not fit one Debye band
++        try:
++            w2, wt, vL, vT = probe.glass(q, a, b)
++            if np.isfinite(vL + vT) and min(vL, vT) > 0:
++                log(f"glass {label}: sound {vL:.0f} / {vT:.0f} m/s, mean frequency {np.sum(wt * np.sqrt(np.clip(w2, 0, None))) / 2 / np.pi / 1e12:.1f} THz")
++                return glass_solid(n, mu, vL, vT, w2, wt, "film " + label), t
++        except Exception as e:
++            log("glass probe failed:", type(e).__name__, str(e)[:120])
+     cuts, alone = sheets(at, q)
+     if probe is not None and (cuts or alone) and not is_metallic(sy):
+         try:
+diff --git a/tbc/tests/test_structure_model.py b/tbc/tests/test_structure_model.py
+index 51213c3..2296e82 100644
+--- a/tbc/tests/test_structure_model.py
++++ b/tbc/tests/test_structure_model.py
+@@ -511,3 +511,42 @@ def test_rigid_molecule_coupling_sums_over_its_atoms():
+             assert abs(S * 144 - want) < 1e-3 * want
+     finally:
+         m.sp.mace = keep
++
++
++def test_lanczos_spectrum_and_relaxed_modulus_of_a_known_chain():
++    """Exact eigenvalues for a small harmonic system; sound of a uniform chain along c equals d sqrt(k/m)."""
++    import numpy as np
++    from ase import Atoms
++    import structure_model as m
++    n, d, k = 24, 2.0, 3.0; a = Atoms(["O", "Si"] * (n // 2), positions=[[0, 0, 5 + d * i] for i in range(n)], cell=[3, 3, 80], pbc=True)
++    a.info["periodic"] = False
++    H = np.zeros((n, n))
++    for i in range(n - 1):
++        H[i, i] += k; H[i + 1, i + 1] += k; H[i, i + 1] -= k; H[i + 1, i] -= k
++
++    class P(m.Probe):
++        def crop(self, lo, hi, pad=9.0):
++            return self.at.copy(), False
++
++        def _forces(self, x, pos):
++            return -H @ (pos - self.at.positions)
++    keep = m.sp.mace; m.sp.mace = lambda *_: None
++    try:
++        p = P(a); v = np.random.default_rng(0).normal(size=(n, 3)); e, w = p._krylov(a, a.positions.copy(), v, np.ones(n, bool), 30, 1e9)
++        ms = np.sqrt(a.get_masses()); E = np.linalg.eigvalsh(H / ms[:, None] / ms[None])
++        assert abs(e.max() - E.max()) < 1e-4 * E.max() and abs(w.sum() - (v ** 2).sum()) < 1e-6 * w.sum()
++        M = float((v * (H @ (v / ms[:, None]) / ms[:, None])).sum()); assert abs((e * w).sum() - M) < 1e-4 * M
++        z = a.positions[:, 2]; _, wt, vL, vT = p.glass(np.arange(n), z.min(), z.max())
++        want = d * np.sqrt(k / a.get_masses().mean() * m.EVEXP2 / m.AMU) * 1e-10
++        assert abs(vL / want - 1) < 0.1 and abs(vT / want - 1) < 0.1 and abs(wt.sum() - 1) < 1e-9
++    finally:
++        m.sp.mace = keep
++
++
++def test_glass_solid_counts_all_modes_and_keeps_the_sound_waves():
++    import numpy as np
++    import structure_model as m
++    tz = (2 * np.pi * 1e12) ** 2; s = m.glass_solid(6.6e28, 20.0, 5970.0, 3760.0, np.array([5.0, 12, 24, 33]) ** 2 * tz, np.array([0.2, 0.4, 0.2, 0.2]), "g")
++    assert abs(s.D.sum() * m.DW / (3 * s.n) - 1) < 1e-6
++    d = m.debye_solid(6.6e28, 20.0, 5970.0, 3760.0, "d"); k = np.searchsorted(m.W, 2 * np.pi * 0.8e12)
++    assert 0.7 < s.D[k] / d.D[k] < 1.4 and 0.005 < s.msd(300) < 0.1
