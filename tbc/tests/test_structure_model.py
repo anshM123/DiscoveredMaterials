@@ -417,3 +417,34 @@ def test_touching_area_scales_the_contact():
     full = m.Contact(s, t, 2.0, (0.4, 1.0)); half = m.Contact(s, t, 1.0, (0.2, 0.5), area=0.5)
     for T in (100, 300, 700):
         assert abs(half.G(T) / full.G(T) - 0.5) < 1e-6
+
+
+def test_slab_across_the_cell_boundary_is_put_back():
+    """The same slab written across the c boundary is one slab; a slab inside the cell is not touched."""
+    import numpy as np
+    from ase.build import bulk
+    import structure_model as m
+    a = bulk("Al", "fcc", a=4.05, cubic=True).repeat((2, 2, 8)); a.positions[:, 2] += 10; a.set_cell([8.1, 8.1, 60]); a.pbc = True
+    assert m.unwrap_slab(a) is a
+    b = a.copy(); b.positions[:, 2] += 25; b.wrap()
+    assert np.ptp(b.positions[:, 2]) > 50
+    c = m.unwrap_slab(b)
+    assert abs(np.ptp(c.positions[:, 2]) - np.ptp(a.positions[:, 2])) < 1e-6
+    assert np.allclose(np.sort(np.diff(np.unique(c.positions[:, 2].round(4)))), np.sort(np.diff(np.unique(a.positions[:, 2].round(4)))), atol=1e-3)
+    full = bulk("Al", "fcc", a=4.05, cubic=True).repeat((2, 2, 8))
+    assert m.unwrap_slab(full) is full
+
+
+def test_repeating_cell_may_start_anywhere():
+    """A two-layer repeating cell has the same layers wherever the file starts along c."""
+    import numpy as np
+    from ase.build import bulk
+    import structure_model as m
+    si, ge = (bulk(e, "diamond", a=5.5, cubic=True) for e in ("Si", "Ge"))
+    a = si.repeat((2, 2, 2)); g = ge.repeat((2, 2, 2)); g.positions[:, 2] += 11.0; a += g; a.set_cell([11, 11, 22]); a.pbc = True
+    want = None
+    for x in (0.0, 0.13, 0.4, 0.5, 0.87):
+        b = a.copy(); b.positions[:, 2] += 22 * x; b.wrap(); b.info["periodic"] = True
+        c, runs, _ = m.start_at_left(b, si, ge); got = [(r[0], len(r[3])) for r in runs]
+        want = want or got
+        assert got == want and [k for k, _ in got] == ["L", "R"] and len(c) == len(a)

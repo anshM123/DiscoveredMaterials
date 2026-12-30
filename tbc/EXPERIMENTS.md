@@ -628,3 +628,6 @@ Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is n
   that share, with S per touching area. Official structures: 1.00 (one PMMA contact 0.98; molecular layers are left out, their free volume is part of their density).
 * **Glassy oxide on a crystal of the same oxide, next to a metal** (11 A of a-Al2O3 between sapphire and Al): the unlabelled zone was split in the middle and the metal's half dropped, 5.5 of 11 A counted. It now belongs to the crystal
   that can be the glass, and is shared only if both can.
+* **Same structure, written differently.** Four official structures and seven repeating cells were rewritten (shifted along c, upside down, sheared cell, atoms in random order, thermal rattle). Two misreads: a slab crossing the c boundary
+  was read as R | L | R, one interface too many (`unwrap_slab()` puts it back in one piece), and so was a repeating cell that starts inside a layer (`start_at_left()` starts it at a layer of the left crystal). The brief says the left
+  crystal fills the lower part of the file, so hidden files are unlikely to need this. Ties in the layer profile no longer depend on the order of the atoms; all 18 official structures are split exactly as before.

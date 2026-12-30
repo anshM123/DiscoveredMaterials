@@ -310,7 +310,8 @@ def _segment(at, left, right, by_element=False):
     grid = np.arange(z.min(), z.max() + 0.25, 0.25); prof = []
     for g in grid:
         q = np.abs(z - g) < 1.6
-        prof.append(Counter(lb[q]).most_common(1)[0][0] if q.any() else (prof[-1] if prof else "L"))
+        n = sorted(Counter(lb[q]).items(), key=lambda x: (-x[1], x[0]))   # a tie: as below
+        prof.append(prof[-1] if prof and (not n or (prof[-1], n[0][1]) in n) else n[0][0] if n else "L")
     runs = []
     for g, p in zip(grid, prof):
         if runs and runs[-1][0] == p:
@@ -938,16 +939,57 @@ def alloying(at, pure):
     return t * 1e-10, float(x * mm.var() / m[q].mean() ** 2)
 
 
+def unwrap_slab(at, edge=4.0):
+    """A slab written across the c boundary of its cell, put back in one piece with the vacuum
+    outside; otherwise its two parts would look like layers with an interface between them."""
+    f = at.get_scaled_positions(wrap=True)[:, 2]; o = np.argsort(f); s = f[o]
+    h = at.get_volume() / np.linalg.norm(np.cross(at.cell[0], at.cell[1]))
+    outer = (s[0] + 1 - s[-1]) * h; gap = np.diff(s) * h; k = int(np.argmax(gap)) if len(gap) else 0
+    if not len(gap) or outer >= edge or gap[k] < edge:
+        return at                                            # vacuum outside already, or no vacuum at all
+    # the cell starts in the middle of the vacuum
+    a = at.copy(); c = a.get_scaled_positions(wrap=False); c[:, 2] = (f - 0.5 * (s[k] + s[k + 1])) % 1.0
+    a.set_scaled_positions(c); return a
+
+
+def start_at_left(at, left, right):
+    """A repeating cell may start inside a layer, whose two parts would then count as two layers and
+    give a contact too many. Moved along c so that it starts where a layer of the left crystal does."""
+    runs, lb = segment(at, left, right); n = len(runs)
+    if n < 2 or not any(r[0] == "L" for r in runs):
+        return at, runs, lb
+    if runs[0][0] == "L" and runs[-1][0] != "L":
+        # planes of the layer above that were left below the first atom of the left crystal
+        z = at.positions[:, 2]; own = np.isin(at.get_chemical_symbols(), sorted(set(left.get_chemical_symbols())))
+        if own.all() or z[own].min() - z.min() < 0.5 or z[own].min() > runs[0][2]:
+            return at, runs, lb
+        a = at.copy(); a.positions[z < z[own].min() - 0.5, 2] += at.cell[2, 2]
+        a.positions[:, 2] -= a.positions[:, 2].min(); return (a, *segment(a, left, right))
+    k = next((i for i in range(n) if runs[i][0] == "L" and runs[i - 1][0] != "L"), None)
+    if k is None:
+        return at, runs, lb
+    c = at.cell[2, 2]; lo, hi = runs[k - 1][2] - (c if k == 0 else 0.0), runs[k][1]
+    z = at.positions[:, 2]; below = z[z < 0.5 * (lo + hi) + 1e-6]; above = z[z >= 0.5 * (lo + hi) + 1e-6]
+    zc = 0.5 * ((below.max() if len(below) else z.max() - c) + (above.min() if len(above) else z.min() + c))
+    a = at.copy(); f = a.get_scaled_positions(wrap=False); f[:, 2] = (f[:, 2] - zc / c) % 1.0; a.set_scaled_positions(f)
+    a.info["periodic"] = True; return (a, *segment(a, left, right))
+
+
 def analyse(cif_path, context, budget=None):
     from gc05 import read
     at = read(cif_path); at.info["periodic"] = bool(context.get("periodic_along_c"))
     if at.info["periodic"]:
         at.wrap()
+    else:
+        at = unwrap_slab(at)
     left, right = read(context["left_cif"]), read(context["right_cif"])
     SL, SR = Solid(sp.crystal(context["left_cif"]), left.get_chemical_formula(empirical=True)), \
         Solid(sp.crystal(context["right_cif"]), right.get_chemical_formula(empirical=True))
     SL.metal, SR.metal = (is_metallic(c.get_chemical_symbols()) for c in (left, right))
-    runs, lb = segment(at, left, right)
+    if at.info["periodic"]:
+        at, runs, lb = start_at_left(at, left, right)
+    else:
+        runs, lb = segment(at, left, right)
     probe = Probe(at, budget)
     solids, thick = [], []
     for r in runs:
