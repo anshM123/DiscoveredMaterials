@@ -674,6 +674,9 @@ machine, so their sample count differs from run to run; one PMMA contact also ha
 
 ### Blind test: 15 measured metal contacts (30 Dec 2026)
 
+**Correction (31 Dec 2026): Cr/sapphire does not count, the score is 7 of 14.** An earlier version of this section said 8 of 15 with 458 for Cr/sapphire. In that cell the metal ends 5.7 A above the sapphire, also after the rebuild; the model reports two solids
+that do not touch (conductance 0), and our scoring script replaced the empty contact by the plain mismatch flux. The mismatch column was given the same false pass. No other stored result is affected (137 files checked). The numbers below are corrected.
+
 Targets were committed (`data/reference/blind_metals_2026_12_30.json`, e423f01) before the model was run on these structures; equations as in fbd5ced. 300 K, MW/m^2K; "mismatch" is the diffuse mismatch flux from the same MACE phonons.
 
 | contact | measured | model | mismatch | | contact | measured | model | mismatch |
@@ -683,18 +686,18 @@ Targets were committed (`data/reference/blind_metals_2026_12_30.json`, e423f01) 
 | TiN/SiC | 230 | 347 | 445 | | HfN/GaN | 170-300 | 179 | 182 |
 | HfN/SiC | 170-230 | 150 | 221 | | Au/sapphire | 60-70 | 44 | 97 |
 | TiN/Ge | 200 | 145 | 218 | | Cu/sapphire | 180 | 143 | 266 |
-| TiN/MgO | 550 | 430 | 498 | | Cr/sapphire | 390 | 458 | 458 |
+| TiN/MgO | 550 | 430 | 498 | | Cr/sapphire | 390 | not built | not built |
 | TiN/sapphire | 350 | 339 | 472 | | Al/MgO | 500 | 342 | 351 |
 | HfN/sapphire | 140 | 122 | 209 | | | | | |
 
 | within | 20% | 30% | 50% | rms of ln(ratio) |
 |---|---|---|---|---|
-| model | 8 of 15 | 12 | 14 | 0.30 |
-| mismatch | 7 of 15 | 9 | 14 | 0.31 |
+| model | 7 of 14 | 11 | 13 | 0.30 |
+| mismatch | 6 of 14 | 8 | 13 | 0.32 |
 
-**The model is hardly better than the mismatch baseline here**, far less than on the literature set seen during development (22 against 13 of 35 within 20%). It is 17% low on average (mismatch: 11% high). The trends written down
-beforehand hold (Cu > Au more than 2 times, Cr > Cu, TiN > HfN on five crystals, TiN on diamond above Ge); HfN on Ge was not built, so that half is untested.
-Structure caveats: the first Cr/sapphire cell drifted 5 A apart during relaxation and gave no contact, so it was rebuilt from an energy scan of the gap; the Cu cell uses a (100) face because the (111) cell failed to build.
+**The model is hardly better than the mismatch baseline here**, far less than on the literature set seen during development (22 against 13 of 35 within 20%). It is 20% low on average (mismatch: 12% high). The trends written down
+beforehand hold (Cu > Au more than 2 times, TiN > HfN on five crystals, TiN on diamond above Ge); HfN on Ge and a touching Cr/sapphire were not built, so those are untested.
+Structure caveats: the Cr/sapphire cell drifted apart during relaxation, twice; the Cu cell uses a (100) face because the (111) cell failed to build.
 
 **Bond passage t/(1+t) -> t/(1+t/4)^2: tested, not adopted** (`variants/bond_passage.patch`). N1 channels joined to N2 by random bonds transmit Tr 4XX+/(1+XX+)^2; averaged numerically this lies above t/(1+t) (0.65 against 0.50 at t = 1). For and against:
 
@@ -718,8 +721,8 @@ contact was tried before and overshoots Al/sapphire.
 
 **How well can these 15 values be predicted at all?** Khan et al. repeat some pairs. TiN/diamond: 550, 500, 320. TiN/AlN: 800 (MBE), 450 three times, 400, 700 (ceramic). TiN/SiC: 230 (3C), 250 to 350 (4H, 6H). They see disordered growth at sputtered TiN/AlN
 and put its cost at about 0.75 nm of amorphous material, independent of surface treatment. The pooled spread is 0.27 in ln G (few samples, some prepared differently on purpose). With that spread a perfect model of the clean contact would
-get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 9. The model gets 8, 12, 14. This set therefore cannot show a further improvement, and
-pushing it to 15 of 15 would fit the samples, not the physics. It does not excuse the small lead over the mismatch baseline (7, 9, 14): the set cannot separate the two well either.
+get on average 8 of 15 within 20%, 11 within 30% and 14 within 50%, and all 15 within 20% about once in 10,000 sets; with half the spread, about once in 9. (For the 14 contacts that were built: 7.5, 10 and 13.) The model gets 7, 11, 13 of 14. This set therefore cannot show a further improvement, and
+pushing it to 15 of 15 would fit the samples, not the physics. It does not excuse the small lead over the mismatch baseline (6, 8, 13 of 14): the set cannot separate the two well either.
 Our target for TiN/diamond (500 to 550) left out the wet-etched sample at 320; the score is not changed for that.
 
 **TiN/SiC: the elastic part is 2.5 times too high.** Formula and Green's function on the same interface, with S and K taken from the same force constants (300 K, MW/m^2K):

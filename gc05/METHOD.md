@@ -195,8 +195,8 @@ too large distance that MACE alone gives); measured about 47% (Chang et al., App
 **Pb on clean Si(111), a clear miss:** 35 at 100 K, against at most 4 for thin epitaxial films heated far above a 10 K substrate (arXiv:2507.13109); the conditions and the reconstructed interface differ from ours, but we also get the order
 of clean and H-terminated Si the other way round. **N-terminated diamond(100)/Cu:** N raises our value by 9% (161 to 176), a harmonic simulation finds 21% (42 to 50, arXiv:2603.16347).
 
-**Blind test on 15 measured metal contacts** (TiN and HfN on seven crystals, Au, Cu and Cr on sapphire, Al on MgO; targets committed before the model was run): 8 within 20%, 12 within 30%, 14 within 50%. The plain mismatch flux from the same phonons
-gets 7, 9 and 14, so on this set the model is hardly better than the baseline. It is 17% low on average. All trends tested hold. Table, structure caveats and a variant that scored better here but pushes Al/GaN out of its band: `tbc/EXPERIMENTS.md`.
+**Blind test on 14 measured metal contacts** (TiN and HfN on seven crystals, Au and Cu on sapphire, Al on MgO; targets committed before the model was run; a 15th, Cr on sapphire, could not be built with the metal touching): 7 within 20%, 11 within 30%, 13 within 50%. The plain mismatch flux from the same phonons
+gets 6, 8 and 13, so on this set the model is hardly better than the baseline. It is 20% low on average. All trends tested hold. Table, structure caveats and a variant that scored better here but pushes Al/GaN out of its band: `tbc/EXPERIMENTS.md`.
 
 A simulated trend that the model reproduces in sign only: Si–N against Si–Ga bonds at Si/GaN, 360 against 315 (×1.14; molecular dynamics ×1.7, arXiv:2612.19957).
 
