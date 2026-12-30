@@ -448,3 +448,19 @@ def test_repeating_cell_may_start_anywhere():
         c, runs, _ = m.start_at_left(b, si, ge); got = [(r[0], len(r[3])) for r in runs]
         want = want or got
         assert got == want and [k for k, _ in got] == ["L", "R"] and len(c) == len(a)
+
+
+def test_separated_solids_do_not_conduct():
+    """Beyond the range of the bonds only a negligible van der Waals coupling is left, for metals too; a cracked layer is two."""
+    import numpy as np
+    from ase.build import bulk
+    import structure_model as m
+    s = m.debye_solid(6e28, 27.0, 6400.0, 3100.0, "a"); t = m.debye_solid(5e28, 28.0, 8400.0, 5800.0, "b")
+    g = [m.apart(s, t, d).G(300) for d in (5.5, 7.0, 12.0)]
+    assert 0 < g[2] < g[1] < g[0] < 1e3 and np.isfinite(g).all()          # W/m^2K: below 0.001 MW
+    assert m.conductance(s, t, [s, t], [10, 10], [m.apart(s, t, 6.0)], 300) < 1e3
+    a = bulk("Al", "fcc", a=4.05, cubic=True).repeat((2, 2, 8)); a.positions[:, 2] += 10; a.set_cell([8.1, 8.1, 60]); z = a.positions[:, 2]
+    run = lambda x: [["L", x.positions[:, 2].min(), x.positions[:, 2].max(), np.arange(len(x))]]
+    assert len(m.split_open(a, run(a))) == 1
+    a.positions[z > 26, 2] += 6; r = m.split_open(a, run(a))
+    assert len(r) == 2 and len(r[0][3]) + len(r[1][3]) == len(a) and r[1][1] - r[0][2] > 5

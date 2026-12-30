@@ -939,6 +939,34 @@ def alloying(at, pure):
     return t * 1e-10, float(x * mm.var() / m[q].mean() ** 2)
 
 
+def open_gap(at, lo, hi):
+    """Widest height interval without atoms between lo and hi: (width in A, its middle)."""
+    z = np.unique(at.positions[(at.positions[:, 2] >= lo) & (at.positions[:, 2] <= hi), 2])
+    d = np.diff(z); k = int(np.argmax(d)) if len(d) else 0
+    return (float(d[k]), float(z[k] + z[k + 1]) / 2) if len(d) else (0.0, 0.5 * (lo + hi))
+
+
+def split_open(at, runs):
+    """A layer with an open gap inside (a crack, wider than the range RC of the bonds) is two layers."""
+    out = []; z = at.positions[:, 2]
+    for r in runs:
+        d, zc = open_gap(at, r[1] - 0.3, r[2] + 0.3); q = np.asarray(r[3])
+        if d > RC and (z[q] < zc).any() and (z[q] > zc).any():
+            out += [[r[0], r[1], z[q[z[q] < zc]].max(), q[z[q] < zc]], [r[0], z[q[z[q] > zc]].min(), r[2], q[z[q] > zc]]]
+        else:
+            out.append(r)
+    return out
+
+
+def apart(s1, s2, d):
+    """Contact across an open gap of d (A), beyond the range of any bond: only the van der Waals
+    attraction couples the two bodies. Hamaker's stiffness A/(2 pi d^4), A = 2e-19 J, typical of
+    solids; it carries less than 0.001 MW/m^2K, so the value of A does not matter."""
+    c = Contact(s1, s2); z1, z2 = s1.rho * s1.vL, s2.rho * s2.vL
+    t = (2e-19 / (2 * np.pi * (d * 1e-10) ** 4) * (z1 + z2) / (z1 * z2) / W) ** 2
+    c.Mel = c.Mel * t / (1 + t) / 3; return c                # the attraction acts along the normal only
+
+
 def unwrap_slab(at, edge=4.0):
     """A slab written across the c boundary of its cell, put back in one piece with the vacuum
     outside; otherwise its two parts would look like layers with an interface between them."""
@@ -990,6 +1018,7 @@ def analyse(cif_path, context, budget=None):
         at, runs, lb = start_at_left(at, left, right)
     else:
         runs, lb = segment(at, left, right)
+    runs = split_open(at, runs)
     probe = Probe(at, budget)
     solids, thick = [], []
     for r in runs:
@@ -1024,10 +1053,14 @@ def analyse(cif_path, context, budget=None):
             contacts.append(Contact(SL, SR, flux=0.5 * (SL.M + SR.M), glass=[(t, SL)])); info.append(dict(r=1.0, S=None, mix=None, glass=t))
             return SL, SR, [runs[0]] * 2, [SL, SR], thick * 2, contacts, info, probe
     probe.contacts = sum(not (solids[a].metal and solids[b].metal) for a, b in pairs)
+    z = at.positions[:, 2]
     for a, b in pairs:
         planes = contact_planes(z, np.array(at.get_chemical_symbols()), runs[a], runs[b], els[a], els[b])
         A, B = solids[a], solids[b]
         r, S, S3 = 1.0, None, None
+        d, zc = open_gap(at, z[runs[a][3]].max() - 2.0, z[runs[b][3]].min() + 2.0)
+        if d > RC:                                           # not in contact at all
+            contacts.append(apart(A, B, d)); info.append(dict(r=1.0, S=None, z=[round(zc, 1)], mix=None, apart=d)); continue
         if A.metal and B.metal:
             contacts.append(None); info.append(dict(r=1.0, S=None, z=planes, mix=None, metals=True)); continue
         R, bv, K = None, None, None
@@ -1140,7 +1173,7 @@ _T0 = _run_start()
 
 def _describe(runs, solids, info):
     return " | ".join(f"{r[0]}:{s.name}[{r[2] - r[1]:.0f}A]" for r, s in zip(runs, solids)) + "  " + \
-        "; ".join("metal block" if q.get("metals") else f"S={q['S']:.3g} mod {q['S3'][0] / q['S']:.2f}/{q['S3'][1] / q['S']:.2f}" + (f" bond {q['bv']:.2f}" if q.get("bv") is not None else "") if q.get("S")
+        "; ".join("metal block" if q.get("metals") else f"apart by {q['apart']:.1f} A" if q.get("apart") else f"S={q['S']:.3g} mod {q['S3'][0] / q['S']:.2f}/{q['S3'][1] / q['S']:.2f}" + (f" bond {q['bv']:.2f}" if q.get("bv") is not None else "") if q.get("S")
                   else "no probe" for q in info) + ("  mixed zones: " + str([q["mix"] for q in info if q.get("mix")]) if any(q.get("mix") for q in info) else "")
 
 

@@ -631,3 +631,6 @@ Ti 1.547, Ni 1.736. The rule was tried because it is physically cleaner; it is n
 * **Same structure, written differently.** Four official structures and seven repeating cells were rewritten (shifted along c, upside down, sheared cell, atoms in random order, thermal rattle). Two misreads: a slab crossing the c boundary
   was read as R | L | R, one interface too many (`unwrap_slab()` puts it back in one piece), and so was a repeating cell that starts inside a layer (`start_at_left()` starts it at a layer of the left crystal). The brief says the left
   crystal fills the lower part of the file, so hidden files are unlikely to need this. Ties in the layer profile no longer depend on the order of the atoms; all 18 official structures are split exactly as before.
+* **Solids that do not touch.** Cu held 6 or 12 A from diamond gave 92 MW/m^2K: the MACE coupling is exactly zero there, the result was not a number, and the fallback was the mismatch of a perfect contact. Gaps wider than the range of the
+  force constants (5 A) now carry only the van der Waals attraction (`apart()`, below 0.001 MW/m^2K), between metals too, and a crack inside a layer splits it (`split_open()`). None of the other 183 stored structures, the 18 official
+  ones included, has such a gap (official maximum 2.5 A).
