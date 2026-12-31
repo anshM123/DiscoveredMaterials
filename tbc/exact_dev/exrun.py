@@ -42,6 +42,19 @@ def build(d,o):
             y=pp[:,2]+q*per[p]; w=(y>a)&(y<b_)
             for j in np.nonzero(w)[0]: out.append((np.r_[pp[j,:2],y[j]],x.numbers[j],c[j]))
         return out
+    def fit(p,c):
+        """offset of the crystal averaged over the file's atoms on that side, 5 A or more from the contact"""
+        x=L[p]; t=c[1].copy(); w=np.nonzero((np.abs(zz)>5)&(np.abs(zz)<ZS)&((zz>0)==(p==1)))[0]
+        for _ in range(3): t=t+np.mean([site(p,b.positions[i],b.numbers[i],t)[1] for i in w],0)
+        return (max(np.linalg.norm(site(p,b.positions[i],b.numbers[i],t)[1]) for i in w),t)
+    def site(p,r,num,t):
+        x=B[p][0]; f=(r-t-x.positions)@np.linalg.inv(x.cell.array); f-=np.round(f); u=f@x.cell.array; e=np.linalg.norm(u,axis=1); e[x.numbers!=num]=9; j=e.argmin(); return j,u[j]
+    c0,c1=fit(0,c0),fit(1,c1); print("largest distance from a crystal site beyond 5 A: %.3f %.3f A"%(c0[0],c1[0]),flush=True)
+    def snap(i):
+        """crystal class and ideal position of a file atom; atoms far from any site keep their own position and need finite differences"""
+        p=int(zz[i]>0); r=b.positions[i]; j,u=site(p,r,b.numbers[i],(c0,c1)[p][1]); q=np.linalg.norm(u)<.7
+        if not q: assert abs(zz[i])<ZF,("no crystal site",i,zz[i],np.linalg.norm(u))
+        return (np.r_[r[:2],zz[i]]-(u if q else 0),B[p][1][j] if q else -1)
     def cls(p,r,num):
         x,c,_=B[p]; t=(c0,c1)[p][1].copy(); f=(r+[0,0,zc]-t-x.positions)@np.linalg.inv(x.cell.array); f-=np.round(f); e=np.linalg.norm(f@x.cell.array,axis=1); e[x.numbers!=num]=9; return c[e.argmin()] if e.min()<.15 else -1
     grp={}
@@ -49,7 +62,7 @@ def build(d,o):
         grp[name]=np.arange(len(P),len(P)+len(items))
         for r,nu,c,sd,f in items: P.append(r);Z.append(nu);cl.append(c);side.append(sd);fi.append(f)
     add("L1",[(r,nu,c,0,-1) for r,nu,c in bulkcells(0,z1-2*per[0],z1-per[0])]); add("L0",[(r,nu,c,0,-1) for r,nu,c in bulkcells(0,z1-per[0],z1)])
-    add("D",[(np.r_[b.positions[i,:2],zz[i]],b.numbers[i],cls(int(zz[i]>0),np.r_[b.positions[i,:2],zz[i]],b.numbers[i]),int(zz[i]>0),s_of[i] if i in s_of else -1) for i in dev])
+    sn={i:snap(i) for i in dev}; add("D",[(sn[i][0],b.numbers[i],sn[i][1],int(zz[i]>0),s_of[i] if i in s_of else -1) for i in dev])
     add("R0",[(r,nu,c,1,-1) for r,nu,c in bulkcells(1,z2,z2+per[1])]); add("R1",[(r,nu,c,1,-1) for r,nu,c in bulkcells(1,z2+per[1],z2+2*per[1])])
     P=np.array(P); Z=np.array(Z); from ase.data import atomic_masses; mass=atomic_masses[Z]; N=len(P); I=[];J=[];V=[];F=[]
     miss=0
@@ -61,7 +74,8 @@ def build(d,o):
                 elif b_ in Fd and a>=0: f=Fd[b_][a].T*g
                 else:
                     if side[i]!=side[j]: continue
-                    t,ff,_=B[side[i]][2][cl[i]]; e,q=t.query(v); 
+                    if cl[i]<0 or cl[j]<0: miss+=1; continue
+                    t,ff,_=B[side[i]][2][cl[i]]; e,q=t.query(v)
                     if e>.12: miss+=1; continue
                     f=ff[q]
                 if i==j and np.linalg.norm(v)<1e-6: continue

@@ -849,3 +849,24 @@ Same recipe with the AGF spectra computed earlier (300 K):
 | AlN/SiC | 470 | 769 | 487 | 686 |
 
 Within 20% of the measured value or range: 4 of these 6 (TiN/MgO against 550), entry 2 one (AlN/GaN). These data had all been seen, so this is not a test. Open: Al/GaN, contacts with diamond, the polymer stacks, run time on a GPU.
+
+### The exact recipe fails on Al/GaN (31 Dec 2026)
+
+Same recipe as in the previous section, nothing changed, file al_gan_a (one of its three files), MW/m^2K:
+
+| T (K) | 100 | 200 | 300 | 400 | 500 | 600 | 700 |
+|---|---|---|---|---|---|---|---|
+| measured | 239 | 376 | 423 | 432 | 451 | 481 | 550 |
+| entry 2 (this file) | 238 | 359 | 402 | 429 | 453 | 461 | 455 |
+| exact elastic | 92 | 127 | 136 | 139 | 141 | 142 | 143 |
+| full recipe | 112 | 170 | 205 | 239 | 275 | 300 | 302 |
+
+38-55% too low at every temperature, so **the recipe fails a public test and cannot be used as it stands**. The agreement on Al/Si does not carry over.
+
+Checks. (a) A bug was found and fixed: bonds between file atoms more than 0.12 A off their crystal positions were dropped (144 here, 36 for Al/Si); atoms are now mapped to crystal sites, none are missing. Al/GaN 300 K elastic 137 -> 136, Al/Si 286 -> 285: not
+the cause. (b) The two lead solvers give the same transmission on the same matrices (13.55 at 5 THz). An earlier comparison that disagreed had read the stored forces with a different slab cut, i.e. wrong atom numbers; discard it. (c) A window of -12.0..11.5 instead of
+-8.1..9.2 A changes the transmission by 1-3%. (d) The channels of both crystals agree with entry 2's spectra. (e) The supplied spacing is within about 0.15 A of the energy minimum of the force model (rigid shifts of -0.15, +0.15 A cost 130, 13 mJ/m^2).
+
+Sensitivity (diagnosis only, not a candidate): cross-contact force constants x2 and x4 give 240 and 351 at 300 K, so too soft bonds would have to be wrong by far more than a factor 2. Entry 2 passes this test because its formula gives 375 elastic for the same
+contact, 2.7 times the exact harmonic value; its agreement on Al/GaN therefore has no support from the exact calculation. Not explained: what carries the missing heat, already at 100 K. Not examined: the two other Al/GaN files, dynamics beyond the harmonic
+approximation, direct electron-phonon transfer, and whether the real contact is bonded like the supplied one.
