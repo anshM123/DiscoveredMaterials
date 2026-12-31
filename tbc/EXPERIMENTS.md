@@ -777,5 +777,8 @@ other contacts keep MACE-OMAT-0.
 | Cu/sapphire | 143 | 132 | 180 |
 | HfN/sapphire | 111 | 110 | 140 |
 
-**The change makes the one measured case worse** (Cr/sapphire, 317 would have been within 20%). It is kept because the old number comes from the slope of an unphysical repulsion, while the two models agree within 12% where no +U metal is involved.
+**The change makes the one measured case worse** (Cr/sapphire, 317 would have been within 20%). It is kept because the old number comes from the slope of an unphysical repulsion, while the two models' conductances agree within 12% where no +U metal is involved (their contact couplings S agree less well: a factor 1.8 for Al/MgO and 3.2 for TiN/MgO, where the mismatch and not the bond limits the heat).
+The metal list was checked against LDAUU in pymatgen's MPRelaxSet.yaml: exactly these eight, for O and F.
 (Comparison runs use fewer samples than the entry.) Why real Cr films conduct 390 is open; our cell ends in the stoichiometric Al layer, Cr is known to react with oxides, and neither was tested.
+
+Official public run with this change (31 Dec, no network, 4 CPU cores): 4 of 4, 18 of 18 answered, longest structure 547 s; Ti ×1.55, Ni ×1.68, TiC 1.53, curves within -16% to +12%.
