@@ -782,3 +782,20 @@ The metal list was checked against LDAUU in pymatgen's MPRelaxSet.yaml: exactly 
 (Comparison runs use fewer samples than the entry.) Why real Cr films conduct 390 is open; our cell ends in the stoichiometric Al layer, Cr is known to react with oxides, and neither was tested.
 
 Official public run with this change (31 Dec, no network, 4 CPU cores): 4 of 4, 18 of 18 answered, longest structure 547 s; Ti ×1.55, Ni ×1.68, TiC 1.53, curves within -16% to +12%.
+
+### Were the blind contacts built in the right place? (31 Dec 2026)
+
+Three cells had suspiciously wide gaps (2.5-2.7 A). For the seven lattice-matched cells the metal was shifted over the whole surface cell (16 or 24 positions, six gaps) with MACE energies only, and the original and the best start were relaxed alike.
+Five were in the wrong registry (energy gained by moving, J/m^2, and conductance at 300 K before and after):
+
+| | gain | before | after | measured |
+|---|---|---|---|---|
+| TiN/SiC | 0.18 | 347 | 333 | 230 |
+| HfN/SiC | 0.40 | 150 | 146 | 170-230 |
+| TiN/AlN | 1.33 | 510 | 509 | 450-800 |
+| HfN/AlN | 1.41 | 167 | 214 | 170-300 |
+| HfN/GaN | 1.40 | 179 | 185 | 170-300 |
+| TiN/MgO, Al/MgO | none | 430, 342 | 430, 343 | 550, 500 |
+
+The score does not change: 7 of 15 within 20%, 11 within 30%, 13 within 50% with Cr/sapphire counted at its bonded value (85). The model is not sensitive to the registry of a strong bond, and our own building errors do not explain the misses.
+TiN on Ge is not lattice matched and was not tested. No change to the model.
