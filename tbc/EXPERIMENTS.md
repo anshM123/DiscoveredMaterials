@@ -800,3 +800,19 @@ Five were in the wrong registry (energy gained by moving, J/m^2, and conductance
 With Cr/sapphire counted at its bonded value (85) the score is 7 of 15 within 20%, 11 within 30%, 14 within 50% (TiN/SiC moves just inside 50%).
 The plain mismatch model gets 7, 9 and 14. Its rms error in ln G is 0.31 against 0.48 for ours; without Cr it is 0.32 against 0.29. On this set the model is not clearly better than the baseline. The model is not sensitive to the registry of a strong bond, and our own building errors do not explain the misses.
 TiN on Ge is not lattice matched and was not tested. No change to the model.
+
+### Cr/sapphire: the termination of the sapphire decides (31 Dec 2026)
+
+Our sapphire cells end in the stoichiometric Al layer. The same cells without that layer, so that the metal sits on oxygen (relaxed the same way, model unchanged, 300 K, MW/m^2K):
+
+| metal | on Al | on O | measured |
+|---|---|---|---|
+| Cr | 85 | 419 | 390 |
+| Al | 360 | 364 | 345 |
+| Cu(100) | 143 | 279 | 180 |
+| Au | 44 | 102 | 60-70 |
+| Ni | 94 | 368 | - |
+
+Metals that bind oxygen strongly (Cr, Al) agree with the O-ended cell, Cu and Au lie between the two. Auger depth profiles find chromium oxide at Cr/alumina interfaces (ScienceDirect pii 0169433296005168; search summary
+only, not read in full). **This is not counted as a pass:** the oxygen-ended cell was tried after the miss was known, and the blind score stays 7 of 15. What it shows is that the Cr miss comes from the cell we built and not necessarily from the model.
+In the challenge the termination is given by the supplied file, so nothing in the model changes; the prediction depends on it by a factor 1 to 5.
