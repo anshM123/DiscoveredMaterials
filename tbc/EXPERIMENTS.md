@@ -816,3 +816,36 @@ Our sapphire cells end in the stoichiometric Al layer. The same cells without th
 Metals that bind oxygen strongly (Cr, Al) agree with the O-ended cell, Cu and Au lie between the two. Auger depth profiles find chromium oxide at Cr/alumina interfaces (ScienceDirect pii 0169433296005168; search summary
 only, not read in full). **This is not counted as a pass:** the oxygen-ended cell was tried after the miss was known, and the blind score stays 7 of 15. What it shows is that the Cr miss comes from the cell we built and not necessarily from the model.
 In the challenge the termination is given by the supplied file, so nothing in the model changes; the prediction depends on it by a factor 1 to 5.
+
+### Exact elastic transmission plus the temperature convention (31 Dec 2026; for entry 3, development data)
+
+**Rule from here on:** all data used so far (25 literature points, 15 blind contacts, public tests) are development data. Candidates must follow from physics without constants; the chosen one is frozen and scored once on new measurements.
+
+Tried on the development data (`tbc/exact_dev`): (1) full average over random bonds, closed form checked against random matrices: Al/GaN +61% at 100 K, rejected. (2) Taking the half contact resistance 1/(2 G_rad) off for the outer crystals as is
+already done for interior layers (measured temperatures are extrapolated from inside the crystals, Landauer ones are those of the emitted phonons): Ti and Ni ratios 1.53, 1.72 -> 1.88, 2.19 (measured 1.95, 2.36), blind set 7 -> 9 of 14, but Al/Si +51%
+and Al/GaN +54% at 100 K. So (2) alone fails.
+
+(3) (2) with the exact harmonic transmission of the supplied file instead of the golden-rule/mismatch formula. Al/Si, al_si111_sharp (one of its three files), MW/m^2K:
+
+| T (K) | 100 | 200 | 300 | 400 | 500 | 600 | 700 |
+|---|---|---|---|---|---|---|---|
+| measured | 222 | 342 | 379 | 400 | 447 | 479 | 531 |
+| exact elastic | 170 | 258 | 283 | 293 | 297 | 300 | 301 |
+| entry 2 elastic | 238 | 334 | 359 | | 373 | | 377 |
+| exact + inelastic + electron step + convention | 217 | 327 | 367 | 393 | 415 | 436 | 457 |
+
+5x5 against 3x3 k points changes the elastic part by 1-3%, an exact zone of 5 instead of 8.5 A by 1-2%, grouped displacements in single precision by 1-3%. Transmission limits: 3 channels at low frequency in either crystal, tends to 3 across the contact.
+A published calculation gives about 210 for the phonon part at 300 K, convention included, and assigns the rest to direct electron-phonon transfer (arXiv:2510.27499); our elastic part is higher (283) and this difference is not explained.
+
+Same recipe with the AGF spectra computed earlier (300 K):
+
+| | measured | entry 2 | exact elastic | full recipe |
+|---|---|---|---|---|
+| Al/MgO | 500 | 343 | 293 | 389 |
+| TiN/MgO | 550, 700 | 430 | 394 | 558 |
+| TiN/SiC | 230 | 333 | 128 | 235 |
+| AlN/GaN | 320-490 | 518 | 281 | 395 |
+| GaN/SiC | 230-305 | 437 | 147 | 208 |
+| AlN/SiC | 470 | 769 | 487 | 686 |
+
+Within 20% of the measured value or range: 4 of these 6 (TiN/MgO against 550), entry 2 one (AlN/GaN). These data had all been seen, so this is not a test. Open: Al/GaN, contacts with diamond, the polymer stacks, run time on a GPU.
