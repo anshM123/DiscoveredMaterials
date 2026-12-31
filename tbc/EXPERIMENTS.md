@@ -797,5 +797,6 @@ Five were in the wrong registry (energy gained by moving, J/m^2, and conductance
 | HfN/GaN | 1.40 | 179 | 185 | 170-300 |
 | TiN/MgO, Al/MgO | none | 430, 342 | 430, 343 | 550, 500 |
 
-The score does not change: 7 of 15 within 20%, 11 within 30%, 13 within 50% with Cr/sapphire counted at its bonded value (85). The model is not sensitive to the registry of a strong bond, and our own building errors do not explain the misses.
+With Cr/sapphire counted at its bonded value (85) the score is 7 of 15 within 20%, 11 within 30%, 14 within 50% (TiN/SiC moves just inside 50%).
+The plain mismatch model gets 7, 9 and 14. Its rms error in ln G is 0.31 against 0.48 for ours; without Cr it is 0.32 against 0.29. On this set the model is not clearly better than the baseline. The model is not sensitive to the registry of a strong bond, and our own building errors do not explain the misses.
 TiN on Ge is not lattice matched and was not tested. No change to the model.
